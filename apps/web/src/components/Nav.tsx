@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BadgeToast from "./BadgeToast";
 import gsap from "gsap";
-import { mm, E } from "../lib/animation";
+import { prefersMotion, E } from "../lib/animation";
 
 export default function Nav() {
   const p = usePathname();
@@ -22,15 +22,14 @@ export default function Nav() {
   }, []);
 
   useEffect(() => {
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const nav = navRef.current;
-      const indicator = indicatorRef.current;
-      if (!nav || !indicator) return;
-      const active = nav.querySelector<HTMLElement>("a.active");
-      if (!active) return;
-      gsap.to(indicator, { left: active.offsetLeft, width: active.offsetWidth, duration: 0.25, ease: E.inOut });
-    });
-    return () => mm.revert();
+    if (!prefersMotion()) return;
+    const nav = navRef.current;
+    const indicator = indicatorRef.current;
+    if (!nav || !indicator) return;
+    const active = nav.querySelector<HTMLElement>("a.active");
+    if (!active) return;
+    const tween = gsap.to(indicator, { left: active.offsetLeft, width: active.offsetWidth, duration: 0.25, ease: E.inOut });
+    return () => { tween.kill(); };
   }, [p]);
 
   return (

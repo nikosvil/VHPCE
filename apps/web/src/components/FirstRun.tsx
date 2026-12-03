@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
-import { mm, E } from "../lib/animation";
+import { prefersMotion, E } from "../lib/animation";
 import { drawScaling } from "@vhpce/viz";
 import { fmt } from "@vhpce/profile-schema";
 import { health, runJob, type Phase } from "../lib/runner";
@@ -113,16 +113,14 @@ export default function FirstRun() {
 
   // Slide transition between steps
   useEffect(() => {
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const dir = step > prevStep.current ? -1 : 1;
-      const tl = gsap.timeline();
-      tl.to(gridRef.current, { x: dir * 40, autoAlpha: 0, duration: 0.18, ease: E.inOut })
-        .set(gridRef.current, { x: -dir * 40 })
-        .to(gridRef.current, { x: 0, autoAlpha: 1, duration: 0.22, ease: E.out, overwrite: true });
-      prevStep.current = step;
-      return () => tl.kill();
-    });
-    return () => mm.revert();
+    if (!prefersMotion()) { prevStep.current = step; return; }
+    const dir = step > prevStep.current ? -1 : 1;
+    const tl = gsap.timeline();
+    tl.to(gridRef.current, { x: dir * 40, autoAlpha: 0, duration: 0.18, ease: E.inOut })
+      .set(gridRef.current, { x: -dir * 40 })
+      .to(gridRef.current, { x: 0, autoAlpha: 1, duration: 0.22, ease: E.out, overwrite: true });
+    prevStep.current = step;
+    return () => { tl.kill(); };
   }, [step]);
 
   // draw the scaling chart whenever this step's result changes

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
-import { mm, E } from "../lib/animation";
+import { prefersMotion, E } from "../lib/animation";
 import AnimatedCard from "./AnimatedCard";
 
 // A friendly, explanatory front door: what VHPCE is, the one big idea, a guided map of every
@@ -26,13 +26,21 @@ export default function Intro() {
   const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      if (headerRef.current)
-        gsap.from(headerRef.current, { y: 16, autoAlpha: 0, duration: 0.5, ease: E.out });
-      if (gridRef.current)
-        gsap.from(gridRef.current.children, { y: 24, autoAlpha: 0, duration: 0.45, stagger: 0.08, ease: E.spring, delay: 0.15 });
-    });
-    return () => mm.revert();
+    if (!prefersMotion()) return;
+    if (headerRef.current) gsap.set(headerRef.current, { y: 16, autoAlpha: 0 });
+    if (gridRef.current) gsap.set(gridRef.current.children, { y: 24, autoAlpha: 0 });
+    const headerTween = headerRef.current
+      ? gsap.to(headerRef.current, { y: 0, autoAlpha: 1, duration: 0.5, ease: E.out })
+      : null;
+    const gridTween = gridRef.current
+      ? gsap.to(gridRef.current.children, { y: 0, autoAlpha: 1, duration: 0.45, stagger: 0.08, ease: E.spring, delay: 0.15 })
+      : null;
+    return () => {
+      headerTween?.kill();
+      gridTween?.kill();
+      if (headerRef.current) gsap.set(headerRef.current, { y: 0, autoAlpha: 1 });
+      if (gridRef.current) gsap.set(gridRef.current.children, { y: 0, autoAlpha: 1 });
+    };
   }, []);
 
   return (

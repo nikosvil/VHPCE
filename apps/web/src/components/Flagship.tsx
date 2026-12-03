@@ -13,7 +13,7 @@ import { health, runJob } from "../lib/runner";
 import Term from "./Term";
 import { GLOSSARY } from "./glossary";
 import gsap from "gsap";
-import { mm, E as EASE } from "../lib/animation";
+import { prefersMotion, E as EASE } from "../lib/animation";
 
 // Wrap a label in a hover-glossary <Term> when it matches a known term, else plain text.
 const termify = (label: string) =>
@@ -225,33 +225,37 @@ export default function Flagship() {
     // GSAP result reveal: count-up, chart draw-in, eb slide-in
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional reset on new result
     setDisplaySp(null);
+    if (!prefersMotion()) return;
     const isSpeedupExp = !isCuda && !isCoalesce && !isDiverge && !isAtomics && !isCudaSharedMem;
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      let tween: gsap.core.Tween | null = null;
-      if (isSpeedupExp && result.current) {
-        const obj = { val: 0 };
-        tween = gsap.to(obj, {
-          val: result.current.speedup,
-          duration: 0.8,
-          ease: EASE.out,
-          onUpdate() { setDisplaySp(parseFloat(obj.val.toFixed(2))); },
-          onComplete() { setDisplaySp(parseFloat(result.current.speedup.toFixed(2))); },
-        });
+    let countTween: gsap.core.Tween | null = null;
+    if (isSpeedupExp && result.current) {
+      const obj = { val: 0 };
+      countTween = gsap.to(obj, {
+        val: result.current.speedup,
+        duration: 0.8,
+        ease: EASE.out,
+        onUpdate() { setDisplaySp(parseFloat(obj.val.toFixed(2))); },
+        onComplete() { setDisplaySp(parseFloat(result.current.speedup.toFixed(2))); },
+      });
+    }
+    const svg = scalingRef.current;
+    if (svg) {
+      const paths = svg.querySelectorAll<SVGPathElement>("path");
+      if (paths.length > 0) {
+        const speedupPath = paths[paths.length - 1];
+        const len = speedupPath.getTotalLength();
+        gsap.set(speedupPath, { strokeDasharray: len, strokeDashoffset: len });
+        gsap.to(speedupPath, { strokeDashoffset: 0, duration: 0.6, ease: EASE.out, delay: 0.1 });
       }
-      const svg = scalingRef.current;
-      if (svg) {
-        const paths = svg.querySelectorAll<SVGPathElement>("path");
-        if (paths.length > 0) {
-          const speedupPath = paths[paths.length - 1];
-          const len = speedupPath.getTotalLength();
-          gsap.set(speedupPath, { strokeDasharray: len, strokeDashoffset: len });
-          gsap.to(speedupPath, { strokeDashoffset: 0, duration: 0.6, ease: EASE.out, delay: 0.1 });
-        }
-      }
-      gsap.from(".eb", { y: 10, autoAlpha: 0, duration: 0.4, stagger: 0.08, delay: 0.5, ease: EASE.out });
-      return () => { if (tween) tween.kill(); };
-    });
-    return () => mm.revert();
+    }
+    gsap.from(".eb", { y: 10, autoAlpha: 0, duration: 0.4, stagger: 0.08, delay: 0.5, ease: EASE.out });
+    return () => {
+      countTween?.kill();
+      if (svg) gsap.killTweensOf(svg.querySelectorAll("path"));
+      const ebEls = document.querySelectorAll(".eb");
+      gsap.killTweensOf(ebEls);
+      gsap.set(ebEls, { clearProps: "opacity,visibility,transform" });
+    };
   }, [result, isCuda, isCoalesce, isDiverge, isAtomics, isCudaSharedMem]);
 
   // Redraw charts on window resize
