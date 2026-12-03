@@ -31,7 +31,6 @@ export default function Intro() {
         gsap.from(headerRef.current, { y: 16, autoAlpha: 0, duration: 0.5, ease: E.out });
       if (gridRef.current)
         gsap.from(gridRef.current.children, { y: 24, autoAlpha: 0, duration: 0.45, stagger: 0.08, ease: E.spring, delay: 0.15 });
-      return () => mm.revert();
     });
     return () => mm.revert();
   }, []);

@@ -29,7 +29,6 @@ export default function Nav() {
       const active = nav.querySelector<HTMLElement>("a.active");
       if (!active) return;
       gsap.to(indicator, { left: active.offsetLeft, width: active.offsetWidth, duration: 0.25, ease: E.inOut });
-      return () => mm.revert();
     });
     return () => mm.revert();
   }, [p]);
