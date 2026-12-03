@@ -131,7 +131,8 @@ canvas.viz { width: 100%; flex: 1; border-radius: 10px; display: block; backgrou
 footer.note { margin-top: 22px; color: var(--dim); font-size: 11.5px; line-height: 1.6; border-top: 1px solid var(--line); padding-top: 14px; }
 footer.note code { font-family: var(--mono); color: var(--muted); background: #0c121c; padding: 1px 5px; border-radius: 4px; }
 
-.topnav { display: flex; gap: 10px; align-items: center; max-width: 1320px; margin: 0 auto; padding: 12px 22px 0; font-size: 13px; }
+.topnav { display: flex; gap: 10px; align-items: center; max-width: 1320px; margin: 0 auto; padding: 12px 22px 0; font-size: 13px; position: relative; }
+.topnav-indicator { position: absolute; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; will-change: left, width; }
 .topnav-brand { color: var(--accent); font-weight: 700; letter-spacing: .3px; margin-right: 8px; font-family: var(--mono); }
 .topnav a { color: var(--muted); padding: 6px 12px; border-radius: 8px; border: 1px solid transparent; transition: .12s; }
 .topnav a:hover { color: var(--text); }
