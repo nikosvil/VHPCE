@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { mm, E } from "../lib/animation";
 import { drawScaling } from "@vhpce/viz";
 import { fmt } from "@vhpce/profile-schema";
 import { health, runJob, type Phase } from "../lib/runner";
@@ -95,6 +97,8 @@ export default function FirstRun() {
   const [phase, setPhase] = useState<Phase | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const runId = useRef(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const prevStep = useRef(step);
 
   useEffect(() => {
     let alive = true;
@@ -106,6 +110,20 @@ export default function FirstRun() {
   const res = results[step];
   const sp = speedupOf(res);
   const isRunning = running === step;
+
+  // Slide transition between steps
+  useEffect(() => {
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const dir = step > prevStep.current ? -1 : 1;
+      const tl = gsap.timeline();
+      tl.to(gridRef.current, { x: dir * 40, autoAlpha: 0, duration: 0.18, ease: E.inOut })
+        .set(gridRef.current, { x: -dir * 40 })
+        .to(gridRef.current, { x: 0, autoAlpha: 1, duration: 0.22, ease: E.out, overwrite: true });
+      prevStep.current = step;
+      return () => tl.kill();
+    });
+    return () => mm.revert();
+  }, [step]);
 
   // draw the scaling chart whenever this step's result changes
   useEffect(() => {
@@ -158,7 +176,7 @@ export default function FirstRun() {
         <div className="banner">The gateway is offline, so the runs won&apos;t execute — but the story below still teaches. Start it with <code>docker compose -f infra/docker/compose.yml up</code> to run on real cores.</div>
       )}
 
-      <div className="fr-grid">
+      <div className="fr-grid" ref={gridRef}>
         <section className="card">
           <div className="fr-kicker">{s.kicker}</div>
           <h2><span>{s.title}</span></h2>
