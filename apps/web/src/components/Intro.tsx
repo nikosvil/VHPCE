@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { mm, E } from "../lib/animation";
+import AnimatedCard from "./AnimatedCard";
 
 // A friendly, explanatory front door: what VHPCE is, the one big idea, a guided map of every
 // section, and what the real-hardware gateway adds. No code, no jargon walls — just orientation.
@@ -44,7 +45,7 @@ export default function Intro() {
         </div>
       </header>
 
-      <section className="card" style={{ marginBottom: 14 }}>
+      <AnimatedCard className="card" style={{ marginBottom: 14 }}>
         <h2><span>The one big idea</span></h2>
         <p className="learn-blurb">
           Throwing more cores at a program rarely makes it that many times faster — and sometimes makes it <i>slower</i>.
@@ -56,9 +57,9 @@ export default function Intro() {
           <b style={{ color: "var(--accent)" }}> measured</b> run on this very machine. When they agree, the theory holds; when they
           diverge, the gap teaches you something the textbook left out. That&apos;s the whole philosophy.
         </p>
-      </section>
+      </AnimatedCard>
 
-      <section className="card" style={{ marginBottom: 14 }}>
+      <AnimatedCard className="card" style={{ marginBottom: 14 }}>
         <h2><span>Find your way around</span></h2>
         <div className="intro-grid" ref={gridRef}>
           {SECTIONS.map((s) => (
@@ -74,9 +75,9 @@ export default function Intro() {
         <p className="learn-blurb" style={{ margin: "14px 0 0" }}>
           Not sure where to begin? <Link className="learn-link" href="/start" style={{ marginTop: 0 }}>▶ Start Here</Link> — it&apos;s a five-minute, hands-on tour.
         </p>
-      </section>
+      </AnimatedCard>
 
-      <section className="card">
+      <AnimatedCard className="card">
         <h2><span>Running on real hardware</span></h2>
         <p className="learn-blurb">
           The <b>measured</b> numbers come from a small, sandboxed gateway that compiles and runs code on this machine:
@@ -88,7 +89,7 @@ export default function Intro() {
           shows the predictions instead of live measurements. To switch the real runs on, start it with{" "}
           <code>docker compose -f infra/docker/compose.yml up</code>, then look for the green <b>Measured</b> pill.
         </p>
-      </section>
+      </AnimatedCard>
 
       <footer className="note">
         Built for everyone from the curious beginner to the practising engineer. The mechanics are real:

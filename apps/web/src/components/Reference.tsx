@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import AnimatedCard from "./AnimatedCard";
 import { archetypes } from "./reference/archetypes";
 import { ENTRIES, TECHS, ESSENTIAL, type RefEntry, type Tech } from "./reference/entries";
 import { toFortran } from "./reference/fortran";
@@ -124,7 +125,7 @@ export default function Reference() {
         </div>
       )}
 
-      <div className="ref-grid">
+      <AnimatedCard className="ref-grid">
         <aside className="card ref-list">
           {Object.keys(groups).length === 0 && <div className="pg-hint">No matches.</div>}
           {Object.entries(groups).map(([cat, items]) => (
@@ -177,7 +178,7 @@ export default function Reference() {
             </div>
           )}
         </section>
-      </div>
+      </AnimatedCard>
 
       <footer className="note">
         Conceptual animations to build intuition — every entry maps to a reusable visual <b>archetype</b>, so the

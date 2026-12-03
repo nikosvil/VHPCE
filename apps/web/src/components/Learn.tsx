@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import AnimatedCard from "./AnimatedCard";
 import { learnScenes, type LearnState } from "./learn/scenes";
 import Glossed from "./Glossed";
 
@@ -220,7 +221,7 @@ export default function Learn() {
         ))}
       </nav>
 
-      <div className="learn-grid">
+      <AnimatedCard className="learn-grid">
         <section className="card learn-canvas">
           <h2><span>{concept.group} · {concept.name}</span></h2>
           <canvas className="viz" ref={canvasRef} />
@@ -268,9 +269,9 @@ export default function Learn() {
           </div>
           <Link className="learn-link" href={concept.link.href}>{concept.link.label}</Link>
         </section>
-      </div>
+      </AnimatedCard>
 
-      <section className="card" style={{ marginTop: 14 }}>
+      <AnimatedCard className="card" style={{ marginTop: 14 }}>
         <h2><span>Key terms</span></h2>
         <div className="terms">
           <div><b>Thread</b> — a stream of execution inside one process; OpenMP threads share memory.</div>
@@ -280,7 +281,7 @@ export default function Learn() {
           <div><b>Reduction</b> — combine each thread/rank&apos;s partial result into one (e.g. a sum).</div>
           <div><b>Collective</b> — an MPI call involving all ranks at once: broadcast, scatter, gather, reduce.</div>
         </div>
-      </section>
+      </AnimatedCard>
 
       <footer className="note">
         These are <b>conceptual animations</b> (no code is executed here) to build intuition for how the runtimes
