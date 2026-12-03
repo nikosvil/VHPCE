@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { mm, E } from "../lib/animation";
 
 // A friendly, explanatory front door: what VHPCE is, the one big idea, a guided map of every
 // section, and what the real-hardware gateway adds. No code, no jargon walls — just orientation.
@@ -18,9 +21,23 @@ const SECTIONS: Card[] = [
 ];
 
 export default function Intro() {
+  const headerRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      if (headerRef.current)
+        gsap.from(headerRef.current, { y: 16, autoAlpha: 0, duration: 0.5, ease: E.out });
+      if (gridRef.current)
+        gsap.from(gridRef.current.children, { y: 24, autoAlpha: 0, duration: 0.45, stagger: 0.08, ease: E.spring, delay: 0.15 });
+      return () => mm.revert();
+    });
+    return () => mm.revert();
+  }, []);
+
   return (
     <main className="app">
-      <header className="top">
+      <header className="top" ref={headerRef}>
         <div className="brand">
           <h1><span className="why">Welcome to</span> VHPCE</h1>
           <div className="sub">Visual HPC for Engineers — learn why parallel code gets slower (and faster) by running real experiments on real hardware and watching the physics.</div>
@@ -43,7 +60,7 @@ export default function Intro() {
 
       <section className="card" style={{ marginBottom: 14 }}>
         <h2><span>Find your way around</span></h2>
-        <div className="intro-grid">
+        <div className="intro-grid" ref={gridRef}>
           {SECTIONS.map((s) => (
             <Link key={s.href} href={s.href} className="intro-card">
               <div className="intro-card-head">
