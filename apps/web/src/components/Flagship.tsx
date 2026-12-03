@@ -12,6 +12,8 @@ import { fmt, type ExperimentResult, type RunnerData, type Explanation } from "@
 import { health, runJob } from "../lib/runner";
 import Term from "./Term";
 import { GLOSSARY } from "./glossary";
+import gsap from "gsap";
+import { mm, E as EASE } from "../lib/animation";
 
 // Wrap a label in a hover-glossary <Term> when it matches a known term, else plain text.
 const termify = (label: string) =>
@@ -106,6 +108,7 @@ export default function Flagship() {
   const [loading, setLoading] = useState(false);
   const [runnerOk, setRunnerOk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [displaySp, setDisplaySp] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scalingRef = useRef<SVGSVGElement>(null);
@@ -218,7 +221,38 @@ export default function Flagship() {
       else drawScaling(scalingRef.current, result);
     }
     if (result.experimentId === "bandwidth" && rooflineRef.current) drawRoofline(rooflineRef.current, result);
-  }, [result]);
+
+    // GSAP result reveal: count-up, chart draw-in, eb slide-in
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional reset on new result
+    setDisplaySp(null);
+    const isSpeedupExp = !isCuda && !isCoalesce && !isDiverge && !isAtomics && !isCudaSharedMem;
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      let tween: gsap.core.Tween | null = null;
+      if (isSpeedupExp && result.current) {
+        const obj = { val: 0 };
+        tween = gsap.to(obj, {
+          val: result.current.speedup,
+          duration: 0.8,
+          ease: EASE.out,
+          onUpdate() { setDisplaySp(parseFloat(obj.val.toFixed(2))); },
+          onComplete() { setDisplaySp(parseFloat(result.current.speedup.toFixed(2))); },
+        });
+      }
+      const svg = scalingRef.current;
+      if (svg) {
+        const paths = svg.querySelectorAll<SVGPathElement>("path");
+        if (paths.length > 0) {
+          const speedupPath = paths[paths.length - 1];
+          const len = speedupPath.getTotalLength();
+          gsap.set(speedupPath, { strokeDasharray: len, strokeDashoffset: len });
+          gsap.to(speedupPath, { strokeDashoffset: 0, duration: 0.6, ease: EASE.out, delay: 0.1 });
+        }
+      }
+      gsap.from(".eb", { y: 10, autoAlpha: 0, duration: 0.4, stagger: 0.08, delay: 0.5, ease: EASE.out });
+      return () => { if (tween) tween.kill(); };
+    });
+    return () => mm.revert();
+  }, [result, isCuda, isCoalesce, isDiverge, isAtomics, isCudaSharedMem]);
 
   // Redraw charts on window resize
   useEffect(() => {
@@ -596,8 +630,8 @@ export default function Flagship() {
                   : isDiverge     ? fmt(result?.factor ?? 1 / (cur.efficiency || 1), 1) + "×"
                   : isAtomics     ? fmt(result?.factor ?? 1 / (cur.efficiency || 1), 1) + "×"
                   : isCudaSharedMem ? fmt(result?.bw ?? 0, 0)
-                  : isSimd        ? fmt(cur.speedup, 1) + "×"
-                  : fmt(cur.speedup, 1) + "×"
+                  : isSimd        ? fmt(displaySp ?? cur.speedup, 1) + "×"
+                  : fmt(displaySp ?? cur.speedup, 1) + "×"
                   : "—"}
             </div>
             <div className="cap">
