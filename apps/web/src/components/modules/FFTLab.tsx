@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Glossed from "../Glossed";
+import ExplainerVideo from "../ExplainerVideo";
 
 // Cooley-Tukey radix-2 DIT FFT
 // N must be a power of 2.  log2(N) sequential stages, each with N/2 independent butterflies.
@@ -395,6 +396,8 @@ export default function FFTLab() {
       <div className="info" style={{ marginBottom: 16 }}>
         <Glossed>{"The Fast Fourier Transform decomposes a signal into its constituent frequencies in O(N log N) operations instead of the O(N²) required by the naive DFT. The Cooley-Tukey algorithm achieves this through log2(N) stages of butterfly operations — each stage combines pairs of elements using complex twiddle factors. FFT is one of the most important algorithms in scientific computing: it powers spectral methods, convolution, signal processing, and the multiplication step inside large-integer arithmetic."}</Glossed>
       </div>
+
+      <ExplainerVideo src="/animations/fft-butterfly.mp4" poster="/animations/fft-butterfly.png" title="How the FFT butterfly works" />
 
       <div className="grid">
         <section className="card">

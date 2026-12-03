@@ -10,6 +10,7 @@ import { health, runJob, type Phase } from "../lib/runner";
 import { PRED_BUCKETS, bucketOf, bucketLabel } from "../lib/buckets";
 import { recordRun, recordPredict } from "../lib/badges";
 import { EXAMPLES } from "./playground-examples";
+import ExplainerVideo from "./ExplainerVideo";
 
 // A hands-on "New to HPC? Start here" path: three runs on real cores that tell one story —
 // parallel works (hello) -> the obvious sum doesn't scale (atomic) -> the fix scales (reduction).
@@ -179,6 +180,9 @@ export default function FirstRun() {
           <div className="fr-kicker">{s.kicker}</div>
           <h2><span>{s.title}</span></h2>
           <p className="learn-blurb">{s.intro}</p>
+          {s.exId === "reduction" && (
+            <ExplainerVideo src="/animations/reduction-tree.mp4" poster="/animations/reduction-tree.png" title="Why tree reduction scales" />
+          )}
           <div className="code">
             {codeLines.map((ln, i) => <div key={i} className="ln">{ln || " "}</div>)}
           </div>

@@ -12,6 +12,7 @@ import { fmt, type ExperimentResult, type RunnerData, type Explanation } from "@
 import { health, runJob } from "../lib/runner";
 import Term from "./Term";
 import { GLOSSARY } from "./glossary";
+import ExplainerVideo from "./ExplainerVideo";
 import gsap from "gsap";
 import { prefersMotion, E as EASE } from "../lib/animation";
 
@@ -726,6 +727,16 @@ export default function Flagship() {
             )}
           </div>
         </section>
+
+        {exp === "falseSharing" && (
+          <ExplainerVideo src="/animations/false-sharing.mp4" poster="/animations/false-sharing.png" title="How false sharing wastes cache bandwidth" />
+        )}
+        {exp === "synchronization" && (
+          <ExplainerVideo src="/animations/reduction-tree.mp4" poster="/animations/reduction-tree.png" title="Why tree reduction scales" />
+        )}
+        {exp === "cudaDivergence" && (
+          <ExplainerVideo src="/animations/warp-divergence.mp4" poster="/animations/warp-divergence.png" title="How warp divergence serializes GPU threads" />
+        )}
 
         <section className="card explain">
           <h2>Diagnosis {explanation && <span className={"sev " + explanation.sev}>{explanation.sev}</span>}</h2>
