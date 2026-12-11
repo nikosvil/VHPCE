@@ -1818,6 +1818,33 @@ export const ENTRIES: RefEntry[] = [
     visual: { archetype: "offload", params: { kind: "parallel" } },
     related: ["slurm_gpu", "cuda_device_prop"],
   },
+  {
+    id: "cuda_warp_vote", tech: "CUDA", category: "Warp primitives",
+    name: "__ballot_sync / __any_sync / __all_sync",
+    signature: "unsigned mask = __ballot_sync(0xffffffff, pred);\n// bit i is set iff thread i's pred is true\nint any = __any_sync(0xffffffff, pred);  // 1 if any lane true\nint all = __all_sync(0xffffffff, pred);  // 1 if all lanes true",
+    summary: "Warp-wide predicate operations — broadcast a boolean across all 32 lanes and get back a bitmask (ballot), OR (any), or AND (all).",
+    note: "The 0xffffffff mask activates all 32 lanes in a full warp; use __activemask() to restrict to the converged subset. Ballot is the building block for warp-level scan and population counting — the popcount(ballot) idiom counts active lanes in O(1).",
+    visual: { archetype: "gangs", params: { level: "vector" } },
+    related: ["cuda_shfl", "cuda_syncwarp", "cuda_syncthreads"],
+  },
+  {
+    id: "cuda_texture", tech: "CUDA", category: "Memory management",
+    name: "Texture objects",
+    signature: "cudaTextureObject_t tex;\ncudaResourceDesc rd = {};  rd.resType = cudaResourceTypeLinear;\nrd.res.linear.devPtr = d_a;\nrd.res.linear.desc  = cudaCreateChannelDesc<float>();\nrd.res.linear.sizeInBytes = N * sizeof(float);\ncudaTextureDesc td = {};   td.readMode = cudaReadModeElementType;\ncudaCreateTextureObject(&tex, &rd, &td, nullptr);\n// inside kernel:\nfloat v = tex1Dfetch<float>(tex, i);\n// host cleanup:\ncudaDestroyTextureObject(tex);",
+    summary: "Read-only, spatially-cached memory path backed by a separate texture cache (~10 KB/SM). Supports hardware-interpolated 1-D/2-D/3-D access and boundary-clamping modes.",
+    note: "Best when access patterns are spatially local but irregular (stencils, interpolation, sparse sampling). The texture cache does not interfere with L1 — it won't evict your kernel's working set. For uniform stride-1 reads, coalesced global access is usually faster.",
+    visual: { archetype: "accData", params: { clause: "copyin" } },
+    related: ["cuda_constant", "cuda_coalescing", "cuda_malloc"],
+  },
+  {
+    id: "cuda_cub", tech: "CUDA", category: "Libraries",
+    name: "CUB device-wide primitives",
+    signature: "#include <cub/cub.cuh>\n// device-wide inclusive prefix sum:\nvoid  *d_tmp = nullptr;  size_t  tmp_sz = 0;\ncub::DeviceScan::InclusiveSum(d_tmp, tmp_sz, d_in, d_out, N); // size query\ncudaMalloc(&d_tmp, tmp_sz);\ncub::DeviceScan::InclusiveSum(d_tmp, tmp_sz, d_in, d_out, N); // compute\n// also: DeviceReduce::Sum, DeviceSort::StableSortKeys, DeviceSelect::Flagged, …",
+    summary: "Header-only CUDA library of optimised device-wide parallel primitives — reduce, inclusive/exclusive scan, sort, stream compaction, histogram — with tuned kernels per GPU generation.",
+    note: "CUB scan is the standard prefix-sum building block for GPU radix sort, stream compaction (keeping only valid elements), and segmented reduce. The two-call pattern (nullptr first to query temp-storage size, then allocate and run) is a CUB idiom for all device-wide APIs.",
+    visual: { archetype: "reduction", params: { threads: 4 } },
+    related: ["cuda_shared", "cuda_syncthreads", "omp_scan", "mpi_scan"],
+  },
 ];
 
 export const TECHS: Tech[] = ["OpenMP", "MPI", "OpenACC", "Slurm", "pthreads", "CUDA"];
