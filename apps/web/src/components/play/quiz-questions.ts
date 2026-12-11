@@ -11,6 +11,8 @@ export type Question = {
   choices: Choice[];
   answer:  string;
   explain: string;
+  xLabel?: string;
+  yLabel?: string;
 };
 
 const T = [1, 2, 4, 8, 12, 16, 20, 24] as const;
@@ -142,5 +144,73 @@ export const QUESTIONS: Question[] = [
     answer: "imbal",
     explain:
       "With schedule(static), the last threads receive the heaviest iterations. Every other thread finishes and idles while the unlucky ones grind through the expensive tail — total runtime equals the slowest thread. Fix: schedule(dynamic) or schedule(guided) lets idle threads steal remaining work and balances the load.",
+  },
+
+  // ── 7. NUMA memory locality ────────────────────────────────────────────────
+  {
+    id: "numa",
+    prompt: "What does this scaling curve tell you?",
+    context:
+      "A memory-intensive parallel stencil on a 2-socket server (12 cores/socket). Threads 1–12 sit on socket 0 (local DRAM, 50 GB/s). Threads 13–24 spill onto socket 1 and must cross the QPI link to reach their data (~20 GB/s remote).",
+    curve: [
+      { x:  1, y:  1.00 }, { x:  2, y:  1.97 }, { x:  4, y:  3.88 },
+      { x:  8, y:  7.52 }, { x: 12, y: 10.80 }, { x: 16, y: 11.90 },
+      { x: 20, y: 12.50 }, { x: 24, y: 12.80 },
+    ],
+    choices: [
+      { id: "numa",    label: "NUMA memory locality — remote access penalty" },
+      { id: "falsesh", label: "False sharing" },
+      { id: "bw",      label: "Memory bandwidth saturation" },
+      { id: "sync",    label: "Synchronization contention" },
+    ],
+    answer: "numa",
+    explain:
+      "Threads 1–12 scale nearly linearly — all data is local. The moment threads spill to the second socket, every access crosses the QPI link at 2.5× the latency and 40% the bandwidth of local DRAM. The visible kink at 12 threads is the NUMA boundary. Fix: use numactl --membind or first-touch allocation to pin threads and their data to the same socket.",
+  },
+
+  // ── 8. MPI all-to-all communication overhead ──────────────────────────────
+  {
+    id: "mpiComm",
+    prompt: "What does this scaling curve tell you?",
+    context:
+      "An ocean model using MPI_Alltoall to redistribute vertical slabs each timestep. Compute work per rank is constant, but communication volume per rank grows as O(N): each rank exchanges data with every other rank.",
+    curve: [
+      { x:  1, y: 1.00 }, { x:  2, y: 1.85 }, { x:  4, y: 3.21 },
+      { x:  8, y: 4.90 }, { x: 12, y: 6.07 }, { x: 16, y: 6.84 },
+      { x: 20, y: 7.42 }, { x: 24, y: 7.86 },
+    ],
+    choices: [
+      { id: "mpiComm", label: "MPI all-to-all comm overhead — O(N) per rank" },
+      { id: "amdahl",  label: "Serial fraction — Amdahl's law" },
+      { id: "perfect", label: "Near-perfect (embarrassingly parallel)" },
+      { id: "imbal",   label: "Load imbalance" },
+    ],
+    answer: "mpiComm",
+    xLabel: "Ranks",
+    explain:
+      "Unlike Amdahl's law (a fixed serial ceiling), all-to-all overhead scales with the rank count — each rank sends to N-1 others every step. Speedup = N / (1 + α(N-1)) where α is the ratio of per-rank comm time to per-rank compute time. No hard ceiling, but the curve bends continuously. Fix: restructure the algorithm to use nearest-neighbour halo exchanges (O(1) per rank) instead of a global all-to-all, or overlap communication with computation using non-blocking collectives.",
+  },
+
+  // ── 9. GPU occupancy / latency hiding ─────────────────────────────────────
+  {
+    id: "gpuOccupancy",
+    prompt: "What does this scaling curve tell you?",
+    context:
+      "A CUDA kernel with long-latency global memory reads (600 cycles each). With few active warps per SM, threads stall waiting for memory and there is no other warp to run. As the warp count grows, the SM hides more latency and throughput rises — until the SM is fully occupied.",
+    curve: [
+      { x:  1, y: 1.00 }, { x:  2, y: 1.92 }, { x:  4, y: 3.68 },
+      { x:  8, y: 6.40 }, { x: 12, y: 7.00 }, { x: 16, y: 7.20 },
+      { x: 20, y: 7.28 }, { x: 24, y: 7.30 },
+    ],
+    choices: [
+      { id: "gpuOccupancy", label: "GPU occupancy wall — insufficient warps to hide latency" },
+      { id: "bw",           label: "Memory bandwidth saturation" },
+      { id: "amdahl",       label: "Serial fraction — Amdahl's law" },
+      { id: "perfect",      label: "Near-perfect scaling" },
+    ],
+    answer: "gpuOccupancy",
+    xLabel: "Active warps per SM",
+    explain:
+      "An SM hides long memory latency by switching to another ready warp. With only 1–4 warps resident, every stall leaves the SM idle — throughput scales nearly linearly with warp count. Around 8 warps the latency is fully hidden: extra warps add nothing (the SM is already busy). This is the occupancy wall. Fix: increase block size (more threads per block → more warps per SM), reduce register/shared-memory usage, or switch to a compute-bound algorithm if possible.",
   },
 ];

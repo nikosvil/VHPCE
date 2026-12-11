@@ -26,6 +26,16 @@ export const GLOSSARY: Record<string, string> = {
   amdahl: "Amdahl's law: a serial fraction f caps speedup at 1/f no matter how many threads you add.",
   coalescing: "When a warp's 32 lanes read consecutive addresses, the GPU serves them all with one 128-byte memory transaction — the bandwidth-optimal access pattern.",
   "warp divergence": "When lanes in a warp take different branch paths, the GPU runs each path in turn (the others idle), so divergent code serializes the warp.",
+  roofline: "A model that plots kernel throughput against arithmetic intensity. Two roofs set the ceiling: the peak FLOP/s roof (compute-bound) and the memory-bandwidth roof (memory-bound). A kernel hits whichever it reaches first.",
+  numa: "Non-Uniform Memory Access — a multi-socket architecture where each CPU socket has fast local DRAM and slower remote DRAM reached via an interconnect. Placing threads and data on the same NUMA node avoids the remote-access penalty.",
+  "embarrassingly parallel": "A problem whose tasks are completely independent — no communication, no synchronisation, near-linear speedup. Examples: Monte Carlo sampling, image filters, independent parameter sweeps.",
+  "strong scaling": "Solving a fixed problem size faster by adding more processors. Governed by Amdahl's law: a serial fraction f caps the maximum speedup at 1/f regardless of core count.",
+  "weak scaling": "Increasing the problem size proportionally with the processor count so each rank always does the same work. Governed by Gustafson's law: speedup equals N as long as communication overhead stays small.",
+  "work stealing": "A dynamic load-balancing strategy where idle threads take tasks from the queues of busy threads. Used by OpenMP taskloop, Intel TBB, and most modern work-queue runtimes.",
+  "prefix scan": "Given an array a[0..N-1], compute b[i] = a[0]+a[1]+…+a[i-1] for every i simultaneously. A fundamental GPU building block for stream compaction, sorting, and segmented reductions — parallelisable in O(log N) steps.",
+  "register pressure": "In CUDA, using many registers per thread limits how many warps an SM keeps resident (occupancy drops). The compiler can be told to cap register use with --maxrregcount; excess values spill to slow local memory.",
+  "memory wall": "The growing gap between processor speed and DRAM latency / bandwidth. CPU speeds improved ~55% per year for two decades while DRAM latency improved only ~7%. Cache hierarchies exist to bridge this gap.",
+  deadlock: "A circular wait where each process holds a resource another needs and no one can proceed. Classic MPI deadlock: all ranks call MPI_Send before anyone calls MPI_Recv — the sends block indefinitely.",
 };
 
 export const GLOSSARY_KEYS = Object.keys(GLOSSARY);

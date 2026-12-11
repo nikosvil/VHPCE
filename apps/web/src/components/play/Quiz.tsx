@@ -7,7 +7,7 @@ import { QUESTIONS } from "./quiz-questions";
 
 // ── Inline SVG scaling chart ──────────────────────────────────────────────────
 // Draws the actual curve (accent color) + dashed ideal line, no canvas needed.
-function CurveChart({ pts }: { pts: { x: number; y: number }[] }) {
+function CurveChart({ pts, xLabel = "Threads", yLabel = "Speedup" }: { pts: { x: number; y: number }[]; xLabel?: string; yLabel?: string }) {
   const W = 380, H = 196;
   const ml = 38, mr = 8, mt = 10, mb = 26;
   const pw = W - ml - mr;
@@ -69,11 +69,11 @@ function CurveChart({ pts }: { pts: { x: number; y: number }[] }) {
 
       {/* Axis labels */}
       <text x={ml + pw / 2} y={H} textAnchor="middle" fontSize={9.5} fill="var(--muted)">
-        Threads
+        {xLabel}
       </text>
       <text transform={`translate(${ml / 2 - 2},${cy}) rotate(-90)`}
             textAnchor="middle" fontSize={9.5} fill="var(--muted)">
-        Speedup
+        {yLabel}
       </text>
 
       {/* Legend */}
@@ -182,7 +182,7 @@ export default function Quiz() {
         <div className="quiz-layout">
           {/* Scaling chart */}
           <div className="quiz-chart">
-            <CurveChart pts={q.curve} />
+            <CurveChart pts={q.curve} xLabel={q.xLabel} yLabel={q.yLabel} />
           </div>
 
           {/* Answer choices */}
