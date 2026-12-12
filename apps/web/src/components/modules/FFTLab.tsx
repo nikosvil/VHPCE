@@ -343,7 +343,7 @@ export default function FFTLab() {
       ctx.textAlign = "center";
       for (let s = 0; s < totalStages; s++) {
         const sx = plotL + (s + 1) * stageW;
-        ctx.fillStyle = s === activeStage ? "#4cc9f0" : "#5e6e88";
+        ctx.fillStyle = s === activeStage ? "#4cc9f0" : "#7485a1";
         ctx.fillText(`s${s + 1}`, sx, midY + midH + 10);
       }
 

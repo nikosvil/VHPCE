@@ -14,9 +14,9 @@ type Card = { href: string; tag: string; title: string; body: string };
 const SECTIONS: Card[] = [
   { href: "/start", tag: "5 min", title: "Start Here", body: "Brand new to parallel computing? Three live runs on real cores tell the whole story — parallel works, the obvious way is slow, and the one-line fix." },
   { href: "/learn", tag: "no code", title: "Learn the Basics", body: "How OpenMP threads and MPI ranks actually divide up work — animated, step by step, nothing to install." },
-  { href: "/reference", tag: "~190 entries", title: "Command Reference", body: "Every OpenMP, MPI & OpenACC directive, each with a looping visual and a C/Fortran toggle. Filter to the ★ Essentials when it's a lot." },
+  { href: "/reference", tag: "260 entries", title: "Command Reference", body: "OpenMP, MPI, OpenACC, CUDA, Slurm & pthreads — each command with an animated visual and a C/Fortran toggle. Filter to the ★ Essentials when it's a lot." },
   { href: "/playground", tag: "runs your code", title: "Code Playground", body: "Write OpenMP C (or load an example), run it on 24 real cores, and watch it scale — or not. It explains the result in plain English." },
-  { href: "/", tag: "9 experiments", title: "Flagship", body: "The heart of it: nine experiments isolating exactly why parallel code gets slower — false sharing, contention, bandwidth, GPU occupancy, coalescing, divergence, atomics. Flip the fix, watch the hardware react." },
+  { href: "/", tag: "16 experiments", title: "Flagship", body: "The heart of it: sixteen experiments isolating exactly why parallel code gets slower — false sharing, contention, bandwidth, NUMA, caches, SIMD, MPI, GPU occupancy, coalescing, divergence, atomics. Flip the fix, watch the hardware react." },
   { href: "/compare", tag: "model vs real", title: "Compare", body: "The same kernel through the textbook model and the real silicon, on one chart — so you can see where the napkin math and the hardware disagree, and why." },
   { href: "/lab", tag: "mini-lab", title: "Heat Lab", body: "A 2-D heat-equation playground: watch a stencil converge, and see the OpenMP / MPI / GPU code that drives each cell." },
 ];

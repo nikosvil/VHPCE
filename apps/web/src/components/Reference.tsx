@@ -9,6 +9,8 @@ import { toFortran } from "./reference/fortran";
 import { GLOSSARY_KEYS } from "./glossary";
 import Term from "./Term";
 import Glossed from "./Glossed";
+import PlaybackBar from "./PlaybackBar";
+import { useCanvasLoop } from "../lib/useCanvasLoop";
 
 type Filter = "All" | Tech;
 
@@ -55,40 +57,11 @@ export default function Reference() {
   useEffect(() => { selRef.current = sel; });
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const ctx = cv.getContext("2d");
-    if (!ctx) return;
-    let w = 0, h = 0, raf = 0;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const resize = () => {
-      const rect = cv.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      cv.width = Math.max(1, rect.width * dpr); cv.height = Math.max(1, rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); w = rect.width; h = rect.height;
-    };
-    const draw = (now: number) => {
-      ctx.clearRect(0, 0, w, h);
-      const e = selRef.current;
-      archetypes[e.visual.archetype]?.(ctx, w, h, now, e.visual.params ?? {});
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    if (!reduce) { const loop = (now: number) => { draw(now); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); }
-    else draw(0);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
-  }, []);
-  // reduced-motion: redraw on selection change
-  useEffect(() => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (!reduce) return;
-    const cv = canvasRef.current, ctx = cv?.getContext("2d");
-    if (!cv || !ctx) return;
-    const rect = cv.getBoundingClientRect();
-    ctx.clearRect(0, 0, rect.width, rect.height);
-    archetypes[sel.visual.archetype]?.(ctx, rect.width, rect.height, 0, sel.visual.params ?? {});
-  }, [sel]);
+  const loop = useCanvasLoop(canvasRef, (ctx, w, h, t) => {
+    const e = selRef.current;
+    archetypes[e.visual.archetype]?.(ctx, w, h, t, e.visual.params ?? {});
+  });
+  useEffect(() => { loop.redraw(); }, [sel, loop]);
 
   // contextual glossary terms: glossary keys that appear in this entry's text
   const haystack = `${sel.name} ${sel.summary} ${sel.note ?? ""} ${sel.category}`.toLowerCase();
@@ -99,7 +72,7 @@ export default function Reference() {
       <header className="top">
         <div className="brand">
           <h1><span className="why">Command</span> Reference</h1>
-          <div className="sub">Every OpenMP &amp; MPI directive, visualized. Search, hover a term, or <Link href="/learn">start with the basics →</Link></div>
+          <div className="sub">{ENTRIES.length} OpenMP, MPI, OpenACC, CUDA, Slurm &amp; pthreads commands, visualized. Search, hover a term, or <Link href="/learn">start with the basics →</Link></div>
         </div>
       </header>
 
@@ -154,6 +127,7 @@ export default function Reference() {
           <pre className="code ref-sig">{(lang === "Fortran" ? (sel.signatureF ?? toFortran(sel.signature, sel.tech)) : sel.signature).split("\n").map((ln, i) => <div className="ln" key={i}>{ln || " "}</div>)}</pre>
           <p className="ref-summary"><Glossed>{sel.summary}</Glossed></p>
           <div className="ref-canvas"><canvas className="viz" ref={canvasRef} /></div>
+          <PlaybackBar loop={loop} />
           {sel.note && (
             <div className="eb how" style={{ marginTop: 12 }}>
               <div className="t">Good to know</div>
@@ -183,7 +157,7 @@ export default function Reference() {
       <footer className="note">
         Conceptual animations to build intuition — every entry maps to a reusable visual <b>archetype</b>, so the
         library grows by adding data. Want the guided tour instead? See <Link href="/learn">Learn the Basics</Link>.
-        Ready to measure? The <Link href="/">Flagship</Link> runs real OpenMP/MPI/GPU experiments. <i>OpenACC next.</i>
+        Ready to measure? The <Link href="/">Flagship</Link> runs real OpenMP/MPI/GPU experiments.
       </footer>
     </main>
   );

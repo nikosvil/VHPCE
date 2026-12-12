@@ -492,7 +492,7 @@ export default function MultigridLab() {
       /* grid lines */
       cx.strokeStyle = "#1a2535";
       cx.lineWidth = 0.5;
-      cx.fillStyle = "#5e6e88";
+      cx.fillStyle = "#7485a1";
       cx.font = "9px ui-monospace, monospace";
       cx.textAlign = "right";
       for (let e = Math.ceil(yMin); e <= Math.floor(yMax); e++) {
@@ -505,7 +505,7 @@ export default function MultigridLab() {
       }
 
       /* x axis label */
-      cx.fillStyle = "#5e6e88";
+      cx.fillStyle = "#7485a1";
       cx.font = "9px ui-monospace, monospace";
       cx.textAlign = "center";
       cx.fillText("iteration", plotX + plotW / 2, plotY + plotH + 14);
@@ -702,7 +702,7 @@ export default function MultigridLab() {
       /* V-cycle path indicator */
       if (cfg.current.method === "vcycle") {
         const pathX = leftW - 30;
-        ctx.fillStyle = "#5e6e88";
+        ctx.fillStyle = "#7485a1";
         ctx.font = "9px ui-monospace, monospace";
         ctx.textAlign = "center";
         ctx.fillText("V-path", pathX, startY - 6);

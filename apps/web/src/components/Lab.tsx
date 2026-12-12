@@ -182,7 +182,7 @@ export default function Lab() {
       cctx.strokeStyle = diverging ? "#ff5d73" : "#3ddc97"; cctx.lineWidth = 2.5; cctx.beginPath();
       hist.forEach((r, i) => { const x = (i / (hist.length - 1)) * CW; const y = yOf(r); if (i) cctx.lineTo(x, y); else cctx.moveTo(x, y); });
       cctx.stroke();
-      cctx.textAlign = "right"; cctx.fillStyle = diverging ? "#ff5d73" : "#5e6e88";
+      cctx.textAlign = "right"; cctx.fillStyle = diverging ? "#ff5d73" : "#7485a1";
       cctx.fillText(diverging ? "diverging!" : "converging", CW - 6, 18);
     };
     const loop = () => {

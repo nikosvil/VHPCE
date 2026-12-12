@@ -200,8 +200,8 @@ export default function GemmLab() {
       label("A", ax + gw / 2, ay - 7, "#4cc9f0");
       label("B", bx + gw / 2, by - 7, m === "naive" ? "#ff5d73" : "#3ddc97");
       label("C", bx + gw / 2, cy_ - 7, "#b388ff");
-      label("×", ax + gw + gap / 2, ay + gw / 2, "#5e6e88");
-      label("=", ax + gw + gap / 2, cy_ + gw / 2, "#5e6e88");
+      label("×", ax + gw + gap / 2, ay + gw / 2, "#7485a1");
+      label("=", ax + gw + gap / 2, cy_ + gw / 2, "#7485a1");
 
       if (m === "naive") {
         // A: row ci highlighted (contiguous = good), current cell A[ci][ck]

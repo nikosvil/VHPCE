@@ -15,6 +15,9 @@ import { GLOSSARY } from "./glossary";
 import ExplainerVideo from "./ExplainerVideo";
 import gsap from "gsap";
 import { prefersMotion, E as EASE } from "../lib/animation";
+import { useCanvasLoop } from "../lib/useCanvasLoop";
+import { useResizeRedraw } from "../lib/useResizeRedraw";
+import PlaybackBar from "./PlaybackBar";
 
 // Wrap a label in a hover-glossary <Term> when it matches a known term, else plain text.
 const termify = (label: string) =>
@@ -259,67 +262,27 @@ export default function Flagship() {
     };
   }, [result, isCuda, isCoalesce, isDiverge, isAtomics, isCudaSharedMem]);
 
-  // Redraw charts on window resize
-  useEffect(() => {
+  // Redraw charts when their container resizes (window resize or layout reflow)
+  const redrawCharts = useCallback(() => {
     const SWEEP_IDS = new Set(["cudaCoalesce", "cudaDivergence", "cudaAtomics", "simdVec", "cudaSharedMem"]);
-    const onResize = () => {
-      const r = resultRef.current;
-      if (!r) return;
-      if (scalingRef.current) {
-        if (r.experimentId === "cuda") drawOccupancy(scalingRef.current, r);
-        else if (SWEEP_IDS.has(r.experimentId)) drawSweep(scalingRef.current, r);
-        else drawScaling(scalingRef.current, r);
-      }
-      if (r.experimentId === "bandwidth" && rooflineRef.current) drawRoofline(rooflineRef.current, r);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const r = resultRef.current;
+    if (!r) return;
+    if (scalingRef.current) {
+      if (r.experimentId === "cuda") drawOccupancy(scalingRef.current, r);
+      else if (SWEEP_IDS.has(r.experimentId)) drawSweep(scalingRef.current, r);
+      else drawScaling(scalingRef.current, r);
+    }
+    if (r.experimentId === "bandwidth" && rooflineRef.current) drawRoofline(rooflineRef.current, r);
   }, []);
+  useResizeRedraw(scalingRef, redrawCharts);
+  useResizeRedraw(rooflineRef, redrawCharts);
 
   // Canvas scene animation loop (reads latest result via ref)
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const ctx = cv.getContext("2d");
-    if (!ctx) return;
-    let w = 0, h = 0, raf = 0;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const resize = () => {
-      const rect = cv.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      cv.width = Math.max(1, rect.width * dpr);
-      cv.height = Math.max(1, rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      w = rect.width; h = rect.height;
-    };
-    const draw = (now: number) => {
-      ctx.clearRect(0, 0, w, h);
-      const r = resultRef.current;
-      if (r) { const fn = scenes[r.experimentId]; if (fn) fn(ctx, w, h, now * 0.35, r); }
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    if (!reduce) {
-      const loop = (now: number) => { draw(now); raf = requestAnimationFrame(loop); };
-      raf = requestAnimationFrame(loop);
-    } else {
-      draw(0);
-    }
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
-  }, []);
-
-  // Reduced-motion: draw a single static frame whenever the result changes
-  useEffect(() => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (!reduce || !result) return;
-    const cv = canvasRef.current;
-    const ctx = cv?.getContext("2d");
-    if (!cv || !ctx) return;
-    const rect = cv.getBoundingClientRect();
-    ctx.clearRect(0, 0, rect.width, rect.height);
-    const fn = scenes[result.experimentId];
-    if (fn) fn(ctx, rect.width, rect.height, 0, result);
-  }, [result]);
+  const loop = useCanvasLoop(canvasRef, (ctx, w, h, t) => {
+    const r = resultRef.current;
+    if (r) { const fn = scenes[r.experimentId]; if (fn) fn(ctx, w, h, t, r); }
+  }, { timeScale: 0.35, stepMs: 400 });
+  useEffect(() => { loop.redraw(); }, [result, loop]);
 
   const expMeta = EXPERIMENTS.find((e) => e.id === exp)!;
   const E = measured ? ExplainMeasured : Explain;
@@ -622,6 +585,7 @@ export default function Flagship() {
             <span className="scene-tag">{expMeta.scene}</span>
           </h2>
           <canvas className="viz" ref={canvasRef} />
+          <PlaybackBar loop={loop} tickLabel="cycle" />
         </section>
 
         <section className="card">

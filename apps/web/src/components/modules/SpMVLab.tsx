@@ -241,7 +241,7 @@ export default function SpMVLab() {
       ctx.fillText("y", yVecX + yVecW / 2, yVecY - 6);
 
       // Multiplication and equals signs
-      ctx.fillStyle = "#5e6e88";
+      ctx.fillStyle = "#7485a1";
       ctx.font = "600 13px ui-monospace, monospace";
       ctx.textAlign = "center";
       const midY = gridY + gridH / 2;
@@ -401,12 +401,12 @@ export default function SpMVLab() {
 
         // nnz count
         ctx.textAlign = "right";
-        ctx.fillStyle = "#5e6e88";
+        ctx.fillStyle = "#7485a1";
         ctx.fillText(`${loads[i]}`, barX + chartW, barY + barH * 0.7);
       }
 
       // Total nnz label at bottom
-      ctx.fillStyle = "#5e6e88";
+      ctx.fillStyle = "#7485a1";
       ctx.font = "10px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.fillText(`total nnz: ${totalNnz}`, rightX + rightW / 2, h - 10);

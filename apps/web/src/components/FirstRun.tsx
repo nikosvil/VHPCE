@@ -11,6 +11,7 @@ import { PRED_BUCKETS, bucketOf, bucketLabel } from "../lib/buckets";
 import { recordRun, recordPredict } from "../lib/badges";
 import { EXAMPLES } from "./playground-examples";
 import ExplainerVideo from "./ExplainerVideo";
+import { useResizeRedraw } from "../lib/useResizeRedraw";
 
 // A hands-on "New to HPC? Start here" path: three runs on real cores that tell one story —
 // parallel works (hello) -> the obvious sum doesn't scale (atomic) -> the fix scales (reduction).
@@ -128,6 +129,9 @@ export default function FirstRun() {
   useEffect(() => {
     if (res?.points && res.points.length && svgRef.current) drawScaling(svgRef.current, toScaling(res.points) as never);
   }, [res]);
+  useResizeRedraw(svgRef, () => {
+    if (res?.points && res.points.length && svgRef.current) drawScaling(svgRef.current, toScaling(res.points) as never);
+  });
 
   function run() {
     if (running != null) return;

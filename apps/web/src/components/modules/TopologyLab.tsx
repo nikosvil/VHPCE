@@ -156,7 +156,7 @@ function drawSingleSocket(
   ctx.font = "600 10px ui-monospace, monospace";
   ctx.textAlign = "center";
   ctx.fillText("DRAM", ox + w / 2 - 50, dramY + dramH / 2 + 4);
-  ctx.fillStyle = "#5e6e88";
+  ctx.fillStyle = "#7485a1";
   ctx.font = "400 9px ui-monospace, monospace";
   ctx.fillText("DDR5 · ~40 GB/s", ox + w / 2 + 40, dramY + dramH / 2 + 4);
 
@@ -172,7 +172,7 @@ function drawSingleSocket(
   ctx.font = "600 10px ui-monospace, monospace";
   ctx.textAlign = "center";
   ctx.fillText("L3 / LLC", ox + w / 2 - 40, l3Y + l3H / 2 + 4);
-  ctx.fillStyle = "#5e6e88";
+  ctx.fillStyle = "#7485a1";
   ctx.font = "400 9px ui-monospace, monospace";
   ctx.fillText("shared · 16 MB", ox + w / 2 + 40, l3Y + l3H / 2 + 4);
 
@@ -364,7 +364,7 @@ function drawGPU(
   ctx.font = "600 10px ui-monospace, monospace";
   ctx.textAlign = "center";
   ctx.fillText("Global Memory (GDDR6/HBM)", ox + w / 2 - 30, globalY + globalH / 2 + 4);
-  ctx.fillStyle = "#5e6e88";
+  ctx.fillStyle = "#7485a1";
   ctx.font = "400 9px ui-monospace, monospace";
   ctx.fillText("~900 GB/s", ox + w / 2 + 90, globalY + globalH / 2 + 4);
 

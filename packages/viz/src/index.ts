@@ -5,17 +5,53 @@
  */
 import * as d3 from "d3";
 import { type ExperimentResult, type SweepPoint, fmt } from "@vhpce/profile-schema";
+import { C } from "./palette";
 
-export const C = {
-  accent: "#4cc9f0", accent2: "#b388ff", good: "#3ddc97",
-  warn: "#ffb454", bad: "#ff5d73", muted: "#8a9bb4", dim: "#5e6e88",
-};
+export { C, TCOL } from "./palette";
 const SYNC_F: Record<string, number> = { reduction: 0.01, atomic: 0.08, critical: 0.3 };
 const BW_FALLBACK = 40;
 const P_PEAK = 200;
 const MAXP = 24;
 
 /* =============================== D3 charts =============================== */
+type Margin = { t: number; r: number; b: number; l: number };
+type HoverRow = { px: number; py: number; lines: string[] };
+const pct = (v: number) => fmt(v * 100, 0) + "%";
+
+// Crosshair + readout that snaps to the nearest data column. Appended last so it sits on top.
+function addHover(svgEl: SVGSVGElement, rows: HoverRow[], W: number, H: number, m: Margin, color: string = C.accent): void {
+  if (!rows.length) return;
+  const svg = d3.select(svgEl);
+  const g = svg.append("g").attr("pointer-events", "none").style("display", "none");
+  const vline = g.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", C.dim).attr("stroke-dasharray", "2 3");
+  const dot = g.append("circle").attr("r", 5).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2);
+  const tip = g.append("g").attr("class", "hover-tip");
+  const box = tip.append("rect").attr("rx", 6).attr("ry", 6);
+  const text = tip.append("text");
+  const show = (r: HoverRow) => {
+    g.style("display", null);
+    vline.attr("x1", r.px).attr("x2", r.px);
+    dot.attr("cx", r.px).attr("cy", r.py);
+    text.selectAll("tspan").data(r.lines).join("tspan").attr("x", 8).attr("dy", (_, i) => (i === 0 ? 14 : 13))
+      .attr("font-weight", (_, i) => (i === 0 ? 700 : 400)).text((d) => d);
+    const bw = Math.max(...r.lines.map((l) => l.length)) * 6.3 + 16, bh = r.lines.length * 13 + 9;
+    box.attr("width", bw).attr("height", bh);
+    let tx = r.px + 12, ty = r.py - bh - 8;
+    if (tx + bw > W - 4) tx = r.px - bw - 12;
+    if (ty < 2) ty = Math.min(r.py + 12, H - m.b - bh);
+    tip.attr("transform", `translate(${Math.max(2, tx)},${ty})`);
+  };
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", Math.max(0, W - m.l - m.r)).attr("height", Math.max(0, H - m.t - m.b))
+    .attr("fill", "transparent").style("cursor", "crosshair").style("touch-action", "pan-y")
+    .on("pointermove", (ev: PointerEvent) => {
+      const [mx] = d3.pointer(ev);
+      let best = rows[0];
+      for (const r of rows) if (Math.abs(r.px - mx) < Math.abs(best.px - mx)) best = r;
+      show(best);
+    })
+    .on("pointerleave", () => g.style("display", "none"));
+}
+
 export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult): void {
   const svg = d3.select(svgEl);
   svg.selectAll("*").remove();
@@ -56,7 +92,12 @@ export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult): void {
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(6).tickFormat(d3.format("d")) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${W - m.r},0)`).call(d3.axisRight(ye).ticks(4).tickFormat(d3.format(".0%")) as any);
-  svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(res.xUnits === "ranks" ? "ranks" : "threads");
+  const unit = res.xUnits === "ranks" ? "ranks" : "threads";
+  svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(unit);
+  addHover(svgEl, sw.map((d) => ({
+    px: x(d.x), py: y(d.speedup),
+    lines: [`${d.x} ${unit}`, `speedup ${fmt(d.speedup, 2)}×`, `efficiency ${pct(d.efficiency)}`, `ideal ${d.x}×`],
+  })), W, H, m);
 }
 
 export function drawRoofline(svgEl: SVGSVGElement, res: ExperimentResult): void {
@@ -82,6 +123,14 @@ export function drawRoofline(svgEl: SVGSVGElement, res: ExperimentResult): void 
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5, "~g") as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4, "~g") as any);
   svg.append("text").attr("x", W / 2).attr("y", H - 4).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text("arithmetic intensity (FLOP/byte)");
+  const samples = d3.range(0, 61).map((i) => 0.03 * Math.pow(100 / 0.03, i / 60));
+  addHover(svgEl, samples.map((a) => {
+    const att = Math.min(Pp, a * BWp);
+    return {
+      px: x(a), py: y(Math.max(1, att)),
+      lines: [`AI ${fmt(a, a < 1 ? 2 : 1)} FLOP/B`, `ceiling ${fmt(att, 0)} GF/s`, a < ridge ? "memory-bound" : "compute-bound"],
+    };
+  }), W, H, m, C.warn);
 }
 
 export function drawOccupancy(svgEl: SVGSVGElement, res: ExperimentResult): void {
@@ -108,6 +157,10 @@ export function drawOccupancy(svgEl: SVGSVGElement, res: ExperimentResult): void
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues([128, 256, 384, 512, 640, 768, 896, 1024]).tickFormat(d3.format("d")) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")) as any);
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text("threads / block");
+  addHover(svgEl, sw.map((d) => ({
+    px: x(d.x), py: y(d.occ ?? 0),
+    lines: [`${d.x} threads/block`, `occupancy ${pct(d.occ ?? 0)}`, `relative perf ${pct(d.speedup)}`],
+  })), W, H, m);
 }
 
 // "Same kernel, every model" overlay: the SAME experiment rendered from both producers at once —
@@ -153,6 +206,14 @@ export function drawOverlay(svgEl: SVGSVGElement, model: ExperimentResult, measu
   const xlab = model.xLabel ?? (model.xUnits === "ranks" ? "ranks" : model.experimentId === "cuda" ? "threads / block" : "threads");
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 4).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(xlab);
   svg.append("text").attr("transform", "rotate(-90)").attr("x", -(H / 2)).attr("y", 14).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(useOcc ? "occupancy" : "efficiency (achieved / ideal)");
+  const meas = new Map((measured?.sweep ?? []).map((p) => [p.x, yPick(p)]));
+  addHover(svgEl, model.sweep.map((p) => {
+    const mv = meas.get(p.x);
+    return {
+      px: x(p.x), py: y(mv ?? yPick(p)),
+      lines: [`${xlab} ${p.x}`, `model ${pct(yPick(p))}`, ...(mv != null ? [`measured ${pct(mv)}`, `gap ${fmt((mv - yPick(p)) * 100, 0)} pts`] : [])],
+    };
+  }), W, H, m);
 }
 
 // Generic GPU sweep chart: efficiency (0..1) vs a log2 x-axis (stride, paths, …). Used by the
@@ -173,6 +234,10 @@ export function drawSweep(svgEl: SVGSVGElement, res: ExperimentResult): void {
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(xs).tickFormat(d3.format("d")) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")) as any);
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(res.xLabel || "x");
+  addHover(svgEl, sw.map((d) => ({
+    px: x(d.x), py: y(d.efficiency),
+    lines: [`${res.xLabel || "x"} ${d.x}`, `efficiency ${pct(d.efficiency)}`],
+  })), W, H, m);
 }
 
 /* =============================== Canvas scenes =============================== */

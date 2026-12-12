@@ -12,10 +12,7 @@ export type LearnState = {
 
 export type LearnScene = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number, st: LearnState) => void;
 
-const C = {
-  accent: "#4cc9f0", accent2: "#b388ff", good: "#3ddc97", warn: "#ffb454", bad: "#ff5d73",
-  text: "#e6edf3", muted: "#8a9bb4", dim: "#5e6e88", line: "#1d2838", panel: "#0c1320", ink: "#0a0f18",
-};
+import { C } from "@vhpce/viz/palette";
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   r = Math.min(r, h / 2, w / 2);

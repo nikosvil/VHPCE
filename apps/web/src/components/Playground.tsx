@@ -12,6 +12,8 @@ import { EXAMPLES, type Example } from "./playground-examples";
 import Term from "./Term";
 import { GLOSSARY } from "./glossary";
 import Glossed from "./Glossed";
+import { useResizeRedraw } from "../lib/useResizeRedraw";
+import { useTheme } from "../lib/useTheme";
 
 const SWEEP = [1, 2, 4, 8, 12, 16, 20, 24];
 
@@ -124,6 +126,7 @@ export default function Playground() {
   const [dockerOk, setDockerOk] = useState<boolean | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const runIdRef = useRef(0);
+  const theme = useTheme();
 
   useEffect(() => {
     health()
@@ -148,6 +151,9 @@ export default function Playground() {
   useEffect(() => {
     if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never);
   }, [result, focusX]);
+  useResizeRedraw(svgRef, () => {
+    if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never);
+  });
 
   async function run() {
     if (running) return;
@@ -215,7 +221,7 @@ export default function Playground() {
           <Editor
             height="440px"
             defaultLanguage="c"
-            theme="vs-dark"
+            theme={theme === "light" ? "vs" : "vs-dark"}
             value={source}
             onChange={(v) => setSource(v ?? "")}
             options={{ fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, fontFamily: "ui-monospace, monospace", tabSize: 4 }}

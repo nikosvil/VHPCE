@@ -7,11 +7,7 @@
 export type ArchetypeParams = { threads?: number; kind?: string; op?: string; mode?: string; clause?: string; level?: string };
 export type Archetype = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number, p: ArchetypeParams) => void;
 
-const C = {
-  accent: "#4cc9f0", accent2: "#b388ff", good: "#3ddc97", warn: "#ffb454", bad: "#ff5d73",
-  text: "#e6edf3", muted: "#8a9bb4", dim: "#5e6e88", ink: "#0a0f18", line: "#1d2838",
-};
-const TCOL = ["#4cc9f0", "#3ddc97", "#b388ff", "#ffb454", "#5ad1e6", "#9b7bff", "#36d39a", "#ffc978"];
+import { C, TCOL } from "@vhpce/viz/palette";
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   r = Math.min(r, h / 2, w / 2);
