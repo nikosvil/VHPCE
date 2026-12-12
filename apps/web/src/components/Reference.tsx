@@ -59,7 +59,7 @@ export default function Reference() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loop = useCanvasLoop(canvasRef, (ctx, w, h, t) => {
     const e = selRef.current;
-    archetypes[e.visual.archetype]?.(ctx, w, h, t, e.visual.params ?? {});
+    archetypes[e.visual.archetype]?.(ctx, w, h, t, { ...e.visual.params, tech: e.tech });
   });
   useEffect(() => { loop.redraw(); }, [sel, loop]);
 

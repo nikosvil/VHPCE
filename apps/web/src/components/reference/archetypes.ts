@@ -4,40 +4,12 @@
 // Reference.tsx owns the rAF loop. Literal hex (canvas ignores CSS var()). Self-contained
 // helpers so /learn stays untouched.
 
-export type ArchetypeParams = { threads?: number; kind?: string; op?: string; mode?: string; clause?: string; level?: string };
-export type Archetype = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number, p: ArchetypeParams) => void;
-
 import { C, TCOL } from "@vhpce/viz/palette";
+import { rr, box, arrow, caption, lanes, text, ease, lerp, clamp01, type Archetype } from "./kit";
+import { slurmArchetypes } from "./slurm";
+import { cudaArchetypes } from "./cuda";
 
-function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  r = Math.min(r, h / 2, w / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, label?: string, glow = 0) {
-  ctx.save();
-  if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
-  rr(ctx, x, y, w, h, 7); ctx.fillStyle = C.ink; ctx.fill();
-  ctx.shadowBlur = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.stroke();
-  if (label) { ctx.fillStyle = color; ctx.font = "600 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, x + w / 2, y + h / 2); }
-  ctx.restore();
-}
-function arrow(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, color: string, width = 1.5) {
-  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-  const a = Math.atan2(y2 - y1, x2 - x1), s = 6;
-  ctx.beginPath(); ctx.moveTo(x2, y2);
-  ctx.lineTo(x2 - s * Math.cos(a - 0.4), y2 - s * Math.sin(a - 0.4));
-  ctx.lineTo(x2 - s * Math.cos(a + 0.4), y2 - s * Math.sin(a + 0.4));
-  ctx.closePath(); ctx.fill();
-}
-function caption(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, color = C.muted) {
-  ctx.fillStyle = color; ctx.font = "600 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-  ctx.fillText(text, w / 2, h - 12);
-}
-const lanes = (n: number, lo: number, hi: number) =>
-  Array.from({ length: n }, (_, i) => (n === 1 ? (lo + hi) / 2 : lo + (i * (hi - lo)) / (n - 1)));
+export type { Archetype, ArchetypeParams } from "./kit";
 
 /* ============================ OpenMP ============================ */
 
@@ -141,7 +113,7 @@ const barrier: Archetype = (ctx, w, h, now, p) => {
   const ph = (now / 2200) % 1;
   for (let i = 0; i < T; i++) {
     const y = ys[i];
-    ctx.fillStyle = C.muted; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText("T" + i, bx - 6, y);
+    ctx.fillStyle = C.muted; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText((p.tech === "CUDA" ? "w" : "T") + i, bx - 6, y);
     rr(ctx, bx, y - 9, span, 18, 5); ctx.fillStyle = "#0a0f18"; ctx.fill();
     const reach = bx + span * 0.82 * Math.min(1, ph / workEnd[i]);
     rr(ctx, bx, y - 9, Math.min(reach, barX) - bx, 18, 5); ctx.fillStyle = TCOL[i]; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
@@ -151,7 +123,10 @@ const barrier: Archetype = (ctx, w, h, now, p) => {
   ctx.textBaseline = "alphabetic";
   ctx.strokeStyle = nowait ? C.dim : C.warn; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
   ctx.beginPath(); ctx.moveTo(barX, top - 4); ctx.lineTo(barX, ys[T - 1] + 14); ctx.stroke(); ctx.setLineDash([]);
-  caption(ctx, w, h, nowait ? "nowait: threads continue without waiting for the others" : "barrier: every thread waits for the slowest before continuing", nowait ? C.good : C.warn);
+  const cuda = p.tech === "CUDA";
+  caption(ctx, w, h, nowait ? "nowait: threads continue without waiting for the others"
+    : cuda ? "__syncthreads(): every thread of the block waits here (e.g. before reading shared memory)"
+    : "barrier: every thread waits for the slowest before continuing", nowait ? C.good : C.warn);
 };
 
 const criticalAtomic: Archetype = (ctx, w, h, now, p) => {
@@ -167,7 +142,8 @@ const criticalAtomic: Archetype = (ctx, w, h, now, p) => {
   }
   ctx.fillStyle = C.warn; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center";
   ctx.fillText("one at a time", w / 2, cellY - 10);
-  const desc = kind === "atomic" ? "atomic: a single hardware-level update, one thread at a time"
+  const desc = p.tech === "CUDA" ? "atomicAdd: updates to one address are serialized in hardware — keep them rare"
+    : kind === "atomic" ? "atomic: a single hardware-level update, one thread at a time"
     : kind === "lock" ? "locks: only the holder enters; others block until release"
     : "critical: the block runs mutually exclusive — one thread at a time";
   caption(ctx, w, h, desc, C.warn);
@@ -265,29 +241,52 @@ const pointToPoint: Archetype = (ctx, w, h, now, p) => {
 const collective: Archetype = (ctx, w, h, now, p) => {
   const op = p.op ?? "bcast", n = 4, rootX = w * 0.5, rootY = 44, bw = 54, bh = 28;
   const xs = lanes(n, 64, w - 64), ranksY = h * 0.62, ph = (now / 1600) % 1;
+  const ph2 = (now / 3600) % 1, // allreduce/allgather run two phases on a longer cycle
+    up = ph2 < 0.5, k2 = ease((ph2 % 0.5) * 2, 0.08, 0.85);
   const hasRoot = op !== "barrier" && op !== "alltoall";
-  if (hasRoot) box(ctx, rootX - 44, rootY, 88, 32, C.accent2, op === "reduce" || op === "allreduce" ? "Σ root" : "root", 6);
-  for (let i = 0; i < n; i++) box(ctx, xs[i] - bw / 2, ranksY, bw, bh, C.accent, "r" + i);
-  const fly = (frac: number, x: number, up: boolean, label: string, col: string) => {
-    const y0 = rootY + 32, y1 = ranksY; const yy = up ? y1 - (y1 - y0) * frac : y0 + (y1 - y0) * frac;
-    const xx = up ? x + (rootX - x) * frac : rootX + (x - rootX) * frac;
-    box(ctx, xx - 13, yy - 11, 26, 22, col, label, 8);
+  const rootLabel = op === "reduce" ? "Σ root" : op === "allreduce" ? (up && k2 < 1 ? "Σ" : "Σ = 10") : op === "allgather" ? (up && k2 < 1 ? "gather" : "a b c d") : "root";
+  if (hasRoot) box(ctx, rootX - 44, rootY, 88, 32, C.accent2, rootLabel, 6);
+  const fly = (frac: number, x: number, toRoot: boolean, label: string, col: string, bw2 = 26) => {
+    const y0 = rootY + 32, y1 = ranksY; const yy = toRoot ? y1 - (y1 - y0) * frac : y0 + (y1 - y0) * frac;
+    const xx = toRoot ? x + (rootX - x) * frac : rootX + (x - rootX) * frac;
+    box(ctx, xx - bw2 / 2, yy - 11, bw2, 22, col, label, 8);
   };
   let cap = "";
-  if (op === "bcast") { for (let i = 0; i < n; i++) { arrow(ctx, rootX, rootY + 32, xs[i], ranksY, C.dim, 1); fly(ph, xs[i], false, "v", C.good); } cap = "Bcast: root sends the same value to all ranks"; }
+  if (op === "barrier") {
+    const t = (now / 4200) % 1, lineY = rootY + 20, arrive = [0.22, 0.5, 0.32, 0.62], release = 0.68;
+    ctx.strokeStyle = C.warn; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(40, lineY); ctx.lineTo(w - 40, lineY); ctx.stroke(); ctx.setLineDash([]);
+    text(ctx, "MPI_Barrier", w / 2, lineY - 10, C.warn, 10, "center", "600");
+    for (let i = 0; i < n; i++) {
+      const y = t < release ? lerp(ranksY - 6, lineY + 10, clamp01(t / arrive[i])) : lerp(lineY + 10, rootY - 20, ease(t, release, 0.9));
+      ctx.strokeStyle = TCOL[i]; ctx.globalAlpha = 0.4; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xs[i], ranksY); ctx.lineTo(xs[i], Math.max(y, lineY + 10)); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = TCOL[i]; ctx.beginPath(); ctx.arc(xs[i], y, 5, 0, 7); ctx.fill();
+      if (t >= arrive[i] && t < release) text(ctx, "wait", xs[i] + 10, lineY + 10, C.bad, 9, "left", "600");
+    }
+    cap = "Barrier: no rank passes the line until every rank has reached it";
+  } else if (op === "bcast") { for (let i = 0; i < n; i++) { arrow(ctx, rootX, rootY + 32, xs[i], ranksY, C.dim, 1); fly(ph, xs[i], false, "v", C.good); } cap = "Bcast: root sends the same value to all ranks"; }
   else if (op === "scatter") { for (let i = 0; i < n; i++) { arrow(ctx, rootX, rootY + 32, xs[i], ranksY, C.dim, 1); fly(ph, xs[i], false, String.fromCharCode(97 + i), C.warn); } cap = "Scatter: root splits an array, one chunk per rank"; }
   else if (op === "gather") { for (let i = 0; i < n; i++) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); fly(ph, xs[i], true, String.fromCharCode(97 + i), C.warn); } cap = "Gather: each rank's piece is collected at root"; }
-  else if (op === "allgather") { for (let i = 0; i < n; i++) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); fly(ph, xs[i], true, String.fromCharCode(97 + i), C.accent); } cap = "Allgather: gather, then every rank gets the full result"; }
+  else if (op === "allgather") {
+    for (let i = 0; i < n; i++) {
+      if (up) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); if (k2 < 1) fly(k2, xs[i], true, String.fromCharCode(97 + i), C.warn); }
+      else { arrow(ctx, rootX, rootY + 32, xs[i], ranksY, C.dim, 1); if (k2 < 1) fly(k2, xs[i], false, "abcd", C.accent, 40); else box(ctx, xs[i] - 20, ranksY - 26, 40, 20, C.accent, "abcd"); }
+    }
+    cap = up ? "Allgather 1/2: every rank contributes its piece" : "Allgather 2/2: every rank ends up with the whole array";
+  }
   else if (op === "reduce") { for (let i = 0; i < n; i++) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); fly(ph, xs[i], true, String(i + 1), C.good); } cap = "Reduce: combine all ranks' values (e.g. sum) at root"; }
-  else if (op === "allreduce") { for (let i = 0; i < n; i++) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); fly(ph, xs[i], true, String(i + 1), C.accent); } cap = "Allreduce: reduce, then broadcast the result to all ranks"; }
-  else if (op === "alltoall") {
+  else if (op === "allreduce") {
+    for (let i = 0; i < n; i++) {
+      if (up) { arrow(ctx, xs[i], ranksY, rootX, rootY + 32, C.dim, 1); if (k2 < 1) fly(k2, xs[i], true, String(i + 1), C.good); }
+      else { arrow(ctx, rootX, rootY + 32, xs[i], ranksY, C.dim, 1); if (k2 < 1) fly(k2, xs[i], false, "10", C.accent); else box(ctx, xs[i] - 15, ranksY - 26, 30, 20, C.accent, "10"); }
+    }
+    cap = up ? "Allreduce 1/2: combine every rank's value (1+2+3+4)" : "Allreduce 2/2: every rank receives the result, 10";
+  }
+  else { // alltoall
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) { ctx.strokeStyle = "rgba(76,201,240,.18)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xs[i], ranksY); ctx.lineTo(xs[j], ranksY + (i < j ? -26 : 26)); ctx.stroke(); }
     const k = Math.floor(now / 500) % n; for (let j = 0; j < n; j++) if (j !== k) { const px = xs[k] + (xs[j] - xs[k]) * ph; box(ctx, px - 10, ranksY - 40, 20, 18, C.warn, "", 6); }
     cap = "Alltoall: every rank sends a distinct piece to every other rank";
-  } else { // barrier
-    ctx.strokeStyle = C.warn; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(64, ranksY - 40); ctx.lineTo(w - 64, ranksY - 40); ctx.stroke(); ctx.setLineDash([]);
-    cap = "Barrier: no rank passes the line until all ranks reach it";
   }
+  for (let i = 0; i < n; i++) box(ctx, xs[i] - bw / 2, ranksY, bw, bh, C.accent, "r" + i);
   caption(ctx, w, h, cap, C.good);
 };
 
@@ -311,8 +310,11 @@ const offload: Archetype = (ctx, w, h, now, p) => {
     ctx.fillStyle = C.good; ctx.globalAlpha = compute ? 0.28 + 0.25 * Math.sin(now / 300 + i * 0.4) : 0.08; ctx.fill(); ctx.globalAlpha = 1;
   }
   arrow(ctx, hostX + hbW / 2, cy, devX, cy, C.warn, 2);
-  const label = kind === "kernels" ? "kernels" : kind === "loop" ? "parallel loop" : kind === "routine" ? "routine" : kind === "wait" ? "wait" : "parallel";
-  ctx.fillStyle = C.warn; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText("#pragma acc " + label, (hostX + hbW / 2 + devX) / 2, cy - 10);
+  const omp = p.tech === "OpenMP";
+  const label = omp
+    ? (kind === "loop" ? "omp target teams distribute" : kind === "routine" ? "omp declare target" : "omp target")
+    : "acc " + (kind === "kernels" ? "kernels" : kind === "loop" ? "parallel loop" : kind === "routine" ? "routine" : kind === "wait" ? "wait" : "parallel");
+  ctx.fillStyle = C.warn; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText("#pragma " + label, (hostX + hbW / 2 + devX) / 2, cy - 10);
   const caps: Record<string, string> = {
     parallel: "acc parallel: you launch parallel work on the device (you control the levels)",
     kernels: "acc kernels: the compiler analyses the region and parallelizes loops for you",
@@ -320,7 +322,12 @@ const offload: Archetype = (ctx, w, h, now, p) => {
     routine: "acc routine: marks a function as callable from device code",
     wait: "acc wait: the host blocks until the async device work completes",
   };
-  caption(ctx, w, h, caps[kind] ?? caps.parallel, C.good);
+  const ompCaps: Record<string, string> = {
+    parallel: "omp target: the region runs on the device (GPU) instead of the host",
+    loop: "teams distribute: the loop's iterations are split across teams of GPU threads",
+    routine: "declare target: the function is compiled for the device as well",
+  };
+  caption(ctx, w, h, (omp ? ompCaps[kind] ?? ompCaps.parallel : caps[kind] ?? caps.parallel), C.good);
 };
 
 const accData: Archetype = (ctx, w, h, now, p) => {
@@ -347,7 +354,19 @@ const accData: Archetype = (ctx, w, h, now, p) => {
     present: "present: data is already on the device — reuse it (no copy)",
     update: "update: explicitly re-sync the host/device copies mid-region",
   };
-  caption(ctx, w, h, caps[clause] ?? caps.copy, C.warn);
+  const ompCaps: Record<string, string> = {
+    copyin: "map(to: a): host → device when the region starts",
+    copyout: "map(from: a): device → host when the region ends",
+    copy: "map(tofrom: a): copied in at the start, back out at the end",
+    create: "map(alloc: a): space on the device, no transfer",
+    present: "the data is already mapped on the device — no copy",
+    update: "target update: re-sync host and device copies mid-region",
+  };
+  if (p.tech === "OpenMP") {
+    const ompClause: Record<string, string> = { copyin: "map(to:)", copyout: "map(from:)", copy: "map(tofrom:)", create: "map(alloc:)", present: "present", update: "target update" };
+    text(ctx, "#pragma omp " + (ompClause[clause] ?? "map"), 12, 18, C.warn, 11, "left", "600");
+  }
+  caption(ctx, w, h, (p.tech === "OpenMP" ? ompCaps : caps)[clause] ?? caps.copy, C.warn);
 };
 
 const gangs: Archetype = (ctx, w, h, now, p) => {
@@ -383,4 +402,5 @@ const gangs: Archetype = (ctx, w, h, now, p) => {
 export const archetypes: Record<string, Archetype> = {
   forkJoin, worksharing, schedule, barrier, criticalAtomic, reduction, dataSharing, tasks,
   ranksMemory, pointToPoint, collective, offload, accData, gangs,
+  ...slurmArchetypes, ...cudaArchetypes,
 };

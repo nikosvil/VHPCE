@@ -1305,7 +1305,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "sbatch [options] script.sh\n# common options:\n#SBATCH --nodes=4\n#SBATCH --ntasks-per-node=24\n#SBATCH --time=01:00:00\n#SBATCH --partition=gpu",
     summary: "Submit a batch job script to the Slurm scheduler — runs when resources become available.",
     note: "Embed resource requests as #SBATCH directives inside the script rather than on the command line — that way the script is self-documenting and reproducible.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "sbatch" } },
     related: ["slurm_squeue", "slurm_scancel", "slurm_srun"],
   },
   {
@@ -1313,7 +1313,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "srun --nodes=4 --ntasks=96 ./a.out\n# inside a batch script:\nsrun ./a.out",
     summary: "Launch a parallel job step — can be used inside sbatch scripts or interactively to allocate and run.",
     note: "Inside a batch script srun inherits the #SBATCH allocation; on the login node it requests new resources. For MPI, srun replaces mpirun.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "srun" } },
     related: ["slurm_sbatch", "slurm_salloc"],
   },
   {
@@ -1321,7 +1321,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "salloc --nodes=2 --ntasks-per-node=24 --time=00:30:00\n# then: srun ./a.out",
     summary: "Request an interactive allocation — gives you a shell on the compute nodes for debugging.",
     note: "Don't do heavy work on the login node — use salloc to get a compute-node shell, then srun your executable.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "salloc" } },
     related: ["slurm_srun", "slurm_sbatch"],
   },
   {
@@ -1329,7 +1329,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "squeue -u $USER           # your jobs\nsqueue -p gpu             # all jobs on a partition\nsqueue --job 12345        # one job",
     summary: "List pending and running jobs in the queue with state, nodes, and estimated start time.",
     note: "Job state: PD = pending (waiting for resources), R = running, CG = completing. Use -l for long format.",
-    visual: { archetype: "ranksMemory", params: { threads: 3 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "squeue" } },
     related: ["slurm_sbatch", "slurm_scancel"],
   },
   {
@@ -1337,7 +1337,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "scancel 12345            # cancel one job\nscancel -u $USER         # cancel all your jobs\nscancel --name myjob",
     summary: "Cancel a pending or running job — sends SIGTERM then SIGKILL after a grace period.",
     note: "Use scancel --signal=USR1 <jobid> to send a custom signal (e.g. checkpoint a job before cancelling).",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "scancel" } },
     related: ["slurm_squeue"],
   },
   {
@@ -1345,7 +1345,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "sacct -j 12345 --format=JobID,State,Elapsed,MaxRSS,CPUTime\nsacct -u $USER --starttime=today",
     summary: "Query the job accounting database — shows completed jobs, CPU-hours, and peak memory.",
     note: "MaxRSS shows peak resident set size per step — useful for checking if your job is close to the memory limit.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "sacct" } },
     related: ["slurm_squeue", "slurm_seff"],
   },
   {
@@ -1353,7 +1353,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "seff 12345",
     summary: "Print a short CPU and memory efficiency summary for a completed job — how much of the allocation you actually used.",
     note: "A CPU efficiency of 50% means half your cores were idle. A memory efficiency of 20% means you over-requested — request less next time to get higher queue priority.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "seff" } },
     related: ["slurm_sacct"],
   },
   {
@@ -1361,7 +1361,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --nodes=4\n#SBATCH --ntasks-per-node=1     # MPI ranks per node\n#SBATCH --cpus-per-task=24      # OMP threads per rank",
     summary: "The three axes of Slurm allocation: nodes, MPI tasks (ranks), and CPU threads per task.",
     note: "For hybrid MPI+OpenMP: set ntasks-per-node=1 (one rank/node) and cpus-per-task=24, then export OMP_NUM_THREADS=24 in your script.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "nodes" } },
     related: ["slurm_sbatch", "slurm_srun"],
   },
   {
@@ -1369,7 +1369,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --partition=gpu\n#SBATCH --gres=gpu:1            # request 1 GPU\n#SBATCH --gres=gpu:a100:2       # request 2 A100s",
     summary: "Request one or more GPUs as a Generic RESource (GRES) — makes CUDA_VISIBLE_DEVICES available automatically.",
     note: "Always check sinfo -p <partition> -o '%G' to see available GPU types before submitting.",
-    visual: { archetype: "offload", params: { kind: "parallel" } },
+    visual: { archetype: "nodeAlloc", params: { mode: "gpu" } },
     related: ["slurm_sbatch", "slurm_nodes"],
   },
   {
@@ -1377,7 +1377,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --array=1-100\n#SBATCH --array=1-100%8   # at most 8 concurrent\n# inside script:\necho \"Task $SLURM_ARRAY_TASK_ID\"",
     summary: "Submit many independent jobs as one array — each gets a unique SLURM_ARRAY_TASK_ID to select its input.",
     note: "Use %N to cap concurrency so you don't saturate the cluster. Ideal for parameter sweeps — one sbatch, zero shell loops.",
-    visual: { archetype: "worksharing", params: { threads: 8 } },
+    visual: { archetype: "jobArray" },
     related: ["slurm_sbatch", "slurm_squeue"],
   },
   {
@@ -1385,7 +1385,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "SLURM_JOB_ID         # current job id\nSLURM_JOB_NODELIST   # e.g. node[01-04]\nSLURM_NTASKS         # total MPI ranks\nSLURM_ARRAY_TASK_ID  # array index",
     summary: "Environment variables automatically set by Slurm inside every job — use them to build portable scripts.",
     note: "Use $SLURM_NTASKS instead of hardcoding the rank count so the same script scales when you change --ntasks.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "env" } },
     related: ["slurm_array", "slurm_sbatch"],
   },
 
@@ -1394,7 +1394,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "sinfo                     # full overview\nsinfo -p gpu -o '%N %G %t %m'   # GPU partition detail\nsinfo -N -l               # per-node view",
     summary: "Show the cluster's partitions, nodes, and their state — the first thing to check before sizing a job.",
     note: "Node states: idle = free, alloc = in use, mix = partially allocated, drain/down = unavailable. Use sinfo to match your --nodes/--ntasks to what's actually available.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "sinfo" } },
     related: ["slurm_sbatch", "slurm_squeue"],
   },
   {
@@ -1402,7 +1402,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --dependency=afterok:12345     # run after job 12345 succeeds\n#SBATCH --dependency=afterany:12345    # run regardless of exit code\n#SBATCH --dependency=singleton         # only one job with this name at a time",
     summary: "Chain jobs into a pipeline — this job waits until the specified condition on another job is met.",
     note: "Common pattern: submit a build job, then submit the run with --dependency=afterok:$BUILDID, then the analysis with --dependency=afterok:$RUNID. Use $(sbatch --parsable script.sh) to capture the job ID for chaining.",
-    visual: { archetype: "barrier", params: { threads: 3 } },
+    visual: { archetype: "jobDeps" },
     related: ["slurm_sbatch", "slurm_array"],
   },
   {
@@ -1410,7 +1410,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --mem=64G              # total memory per node\n#SBATCH --mem-per-cpu=4G       # memory per allocated CPU core\n#SBATCH --mem=0                # request all available memory",
     summary: "Request memory for your job — jobs that exceed this limit are killed by the OOM handler.",
     note: "If you don't request enough, the kernel OOM-killer terminates your process mid-run with no checkpoint. If you request too much, your job waits longer in the queue. Check sacct --format=MaxRSS after a test run to right-size.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "mem" } },
     related: ["slurm_nodes", "slurm_sacct", "slurm_seff"],
   },
   {
@@ -1418,7 +1418,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --time=04:00:00        # 4 hours\n#SBATCH --time=1-12:00:00      # 1 day 12 hours\n#SBATCH --time=30:00           # 30 minutes",
     summary: "Set the maximum wall-clock time — the job is killed when this limit is reached.",
     note: "Shorter time limits often get higher scheduling priority (backfill). Request 2× your expected runtime for safety, but not 10× — the scheduler uses your time limit to plan backfill slots.",
-    visual: { archetype: "timeline", params: { threads: 4 } },
+    visual: { archetype: "wallTime" },
     related: ["slurm_sbatch", "slurm_nodes"],
   },
   {
@@ -1426,7 +1426,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --output=logs/%x_%j.out    # %x=job name, %j=job ID\n#SBATCH --error=logs/%x_%j.err\n#SBATCH --output=/dev/null          # discard stdout",
     summary: "Redirect job stdout and stderr to files — by default both go to slurm-<jobid>.out in the submit directory.",
     note: "Create the output directory before submitting (mkdir -p logs). Use %A for array job ID and %a for array task index.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "output" } },
     related: ["slurm_sbatch", "slurm_array"],
   },
   {
@@ -1434,7 +1434,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --exclusive              # whole-node allocation\n#SBATCH --nodes=1 --exclusive    # one full node, no sharing",
     summary: "Request exclusive access to entire nodes — no other jobs share the hardware.",
     note: "Essential for benchmarking: shared nodes introduce cache/memory/network interference from other users' jobs. For production runs with consistent timing, always use --exclusive.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "exclusive" } },
     related: ["slurm_nodes", "slurm_sbatch"],
   },
   {
@@ -1442,7 +1442,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "scontrol show job 12345        # full job details\nscontrol hold 12345            # prevent from starting\nscontrol release 12345         # allow to start\nscontrol show partition gpu",
     summary: "Inspect and control jobs, nodes, and partitions — the admin-level Slurm command.",
     note: "scontrol show job gives you everything: the submit command, resource request, node list, start/end time, exit code — invaluable for debugging failed jobs.",
-    visual: { archetype: "ranksMemory", params: { threads: 3 } },
+    visual: { archetype: "jobLifecycle", params: { kind: "scontrol" } },
     related: ["slurm_squeue", "slurm_sacct"],
   },
   {
@@ -1450,7 +1450,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#SBATCH --constraint=avx512      # need AVX-512 capable nodes\n#SBATCH --constraint=a100        # need A100 GPUs\n#SBATCH --constraint='[rack1|rack2]'  # locality",
     summary: "Select nodes by feature tags — ensures your job runs on hardware that matches its requirements.",
     note: "Features are defined by the admin (scontrol show node <name>). Common uses: CPU microarchitecture (avx512, epyc), GPU type (a100, h100), network (ib, hdr), or rack locality for communication-heavy MPI jobs.",
-    visual: { archetype: "ranksMemory", params: { threads: 2 } },
+    visual: { archetype: "nodeAlloc", params: { mode: "constraint" } },
     related: ["slurm_nodes", "slurm_gpu", "slurm_sinfo"],
   },
 
@@ -1615,7 +1615,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__global__ void kernel(float *d_a, int N) {\n  int i = blockIdx.x * blockDim.x + threadIdx.x;\n  if (i < N) d_a[i] *= 2.0f;\n}\n// host launch:\nkernel<<<(N+255)/256, 256>>>(d_a, N);",
     summary: "__global__ marks a function to run on the GPU; <<<grid, block>>> specifies how many thread blocks and threads per block to launch.",
     note: "Total threads = gridDim.x × blockDim.x. Always guard with if (i < N) when N isn't a multiple of blockDim.x. The launch is asynchronous — the host continues immediately.",
-    visual: { archetype: "offload", params: { kind: "parallel" } },
+    visual: { archetype: "cudaGrid", params: { level: "launch" } },
     related: ["cuda_thread_idx", "cuda_dim3", "cuda_device_sync", "cuda_device_fn"],
   },
   {
@@ -1623,7 +1623,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "// 1-D:\nint i = blockIdx.x * blockDim.x + threadIdx.x;\n// 2-D (e.g. matrix):\nint row = blockIdx.y * blockDim.y + threadIdx.y;\nint col = blockIdx.x * blockDim.x + threadIdx.x;",
     summary: "Built-in variables that give each thread its unique position — the GPU equivalent of omp_get_thread_num().",
     note: "threadIdx is 0-based within a block, blockIdx within the grid. For 2-D problems build row and col from the .y and .x components respectively.",
-    visual: { archetype: "gangs", params: { level: "gang" } },
+    visual: { archetype: "cudaGrid", params: { level: "index" } },
     related: ["cuda_kernel", "cuda_dim3"],
   },
   {
@@ -1631,7 +1631,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "dim3 block(16, 16);               // 16×16 = 256 threads/block\ndim3 grid((W+15)/16, (H+15)/16); // enough blocks to cover W×H\nkernel<<<grid, block>>>(d_a, W, H);",
     summary: "A 3-component integer vector for specifying grid and block dimensions — use for 2-D/3-D problems such as images, volumes, and matrices.",
     note: "Max blockDim is 1024 total threads (product of x·y·z). Max gridDim.x is ~2 billion; y and z are capped at 65535 on pre-Volta GPUs.",
-    visual: { archetype: "gangs", params: { level: "gang" } },
+    visual: { archetype: "cudaGrid", params: { level: "dim3" } },
     related: ["cuda_kernel", "cuda_thread_idx", "cuda_occupancy"],
   },
   {
@@ -1639,7 +1639,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__device__ float sq(float x) { return x*x; }  // GPU only\n\n__host__ __device__ float clamp01(float x) {\n  return fminf(1.f, fmaxf(0.f, x));\n}  // compiled for both CPU and GPU",
     summary: "__device__ compiles a function for the GPU only; __host__ __device__ emits versions for both — useful for math helpers shared between host and kernel code.",
     note: "A plain function (no qualifier) is __host__ only. Calling a host function from a kernel is a compile error. The dual qualifier is the cleanest pattern for portable math utilities.",
-    visual: { archetype: "offload", params: { kind: "routine" } },
+    visual: { archetype: "gpuDevices", params: { kind: "fn" } },
     related: ["cuda_kernel", "acc_routine"],
   },
   {
@@ -1647,7 +1647,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__global__ __launch_bounds__(256, 4)\nvoid kernel(float *d_a, int N) { ... }\n// 256 = max threads/block  4 = min resident blocks/SM",
     summary: "Hints to the compiler the maximum block size and desired min blocks-per-SM — enables more aggressive register allocation without spilling.",
     note: "If Nsight Compute reports high register spill traffic, reduce maxThreadsPerBlock here to free registers. Don't guess — profile first.",
-    visual: { archetype: "gangs", params: { level: "vector" } },
+    visual: { archetype: "smOccupancy", params: { kind: "bounds" } },
     related: ["cuda_occupancy", "cuda_kernel"],
   },
   {
@@ -1655,7 +1655,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "float *d_a;\ncudaMalloc(&d_a, N * sizeof(float));\n/* ... GPU work ... */\ncudaFree(d_a);",
     summary: "Allocate and free device (GPU) memory — the CUDA equivalent of malloc/free, but the pointer is only valid on the device.",
     note: "Always cudaFree when done to avoid device memory leaks. The returned pointer cannot be dereferenced on the host — doing so is undefined behaviour.",
-    visual: { archetype: "accData", params: { clause: "create" } },
+    visual: { archetype: "gpuMemory", params: { kind: "malloc" } },
     related: ["cuda_memcpy", "cuda_malloc_managed", "cuda_memset", "cuda_error"],
   },
   {
@@ -1663,7 +1663,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "// host → device (send input):\ncudaMemcpy(d_a, h_a, N*sizeof(float), cudaMemcpyHostToDevice);\n// device → host (fetch result):\ncudaMemcpy(h_a, d_a, N*sizeof(float), cudaMemcpyDeviceToHost);",
     summary: "Copy data between host (CPU) and device (GPU) memory — blocking: it implicitly synchronises the device before returning.",
     note: "Use cudaMemcpyAsync with a stream and pinned host memory to overlap copies with kernel execution. The synchronous form is safe but hides no latency.",
-    visual: { archetype: "accData", params: { clause: "copy" } },
+    visual: { archetype: "gpuMemory", params: { kind: "memcpy" } },
     related: ["cuda_malloc", "cuda_memcpy_async", "cuda_pinned", "cuda_stream"],
   },
   {
@@ -1671,7 +1671,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaMemset(d_a, 0, N * sizeof(float));  // zero the buffer\ncudaMemset(d_flags, -1, count);         // fill with 0xFF bytes",
     summary: "Fill device memory with a byte pattern — the GPU equivalent of memset for initialising device arrays.",
     note: "Sets bytes, not values: cudaMemset(p, 1, n) fills with byte 0x01, not the integer 1. For arbitrary float/int values, write a small init kernel or use cudaMemcpyAsync from a prefilled host buffer.",
-    visual: { archetype: "accData", params: { clause: "create" } },
+    visual: { archetype: "gpuMemory", params: { kind: "memset" } },
     related: ["cuda_malloc", "cuda_memcpy"],
   },
   {
@@ -1679,7 +1679,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "float *a;\ncudaMallocManaged(&a, N * sizeof(float));\nkernel<<<grid, block>>>(a, N);\ncudaDeviceSynchronize();  // must sync before host access\nprintf(\"%f\", a[0]);       // valid on host after sync\ncudaFree(a);",
     summary: "Allocates unified memory — one pointer valid on both CPU and GPU; the driver migrates pages on demand.",
     note: "Great for prototyping; page-fault migration adds overhead in production. Use cudaMemPrefetchAsync to move pages before the kernel touches them and recover most of that cost.",
-    visual: { archetype: "accData", params: { clause: "copy" } },
+    visual: { archetype: "gpuMemory", params: { kind: "managed" } },
     related: ["cuda_malloc", "cuda_memcpy", "cuda_device_sync"],
   },
   {
@@ -1687,7 +1687,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "float *h_a;\ncudaMallocHost(&h_a, N * sizeof(float));  // page-locked\ncudaMemcpyAsync(d_a, h_a, bytes,\n  cudaMemcpyHostToDevice, stream);          // truly async\n/* ... compute ... */\ncudaFreeHost(h_a);",
     summary: "Page-locked (pinned) host memory enables full-speed PCIe DMA and makes cudaMemcpyAsync truly non-blocking.",
     note: "Pinned memory is not pageable, so the OS can't swap it out — over-allocating it degrades system memory. Pin only large, frequently transferred buffers and free with cudaFreeHost.",
-    visual: { archetype: "accData", params: { clause: "copyin" } },
+    visual: { archetype: "gpuMemory", params: { kind: "pinned" } },
     related: ["cuda_memcpy_async", "cuda_stream", "cuda_memcpy"],
   },
   {
@@ -1695,7 +1695,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaMemcpyAsync(d_a, h_a, bytes,\n  cudaMemcpyHostToDevice, stream);\nkernel<<<grid, block, 0, stream>>>(d_a, N);\ncudaMemcpyAsync(h_out, d_out, bytes,\n  cudaMemcpyDeviceToHost, stream);\ncudaStreamSynchronize(stream);",
     summary: "Non-blocking memory transfer — returns immediately and lets the CPU keep running or overlap with work on another stream.",
     note: "Requires pinned host memory (cudaMallocHost) to be truly async; pageable buffers fall back to synchronous. Chain copy→kernel→copy on one stream for simple overlap; use two streams to pipeline across iterations.",
-    visual: { archetype: "accData", params: { clause: "copy" } },
+    visual: { archetype: "streams", params: { kind: "async" } },
     related: ["cuda_stream", "cuda_pinned", "cuda_event"],
   },
   {
@@ -1703,7 +1703,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__global__ void kernel(float *d_a) {\n  __shared__ float tile[256];  // on-chip, shared by block\n  tile[threadIdx.x] = d_a[blockIdx.x*blockDim.x + threadIdx.x];\n  __syncthreads();             // fence before cross-thread read\n  float v = tile[(threadIdx.x+1) % blockDim.x]; /* ... */\n}",
     summary: "On-chip shared memory, shared by all threads in a block — ~100× lower latency than global DRAM and the primary tool for data reuse inside a block.",
     note: "Limited to ~48–96 KB per SM, split across all resident blocks. Access patterns matter: strided access causes bank conflicts (32-bank, 4-byte interleaved). Always __syncthreads() after writing before reading across threads.",
-    visual: { archetype: "dataSharing", params: { clause: "shared" } },
+    visual: { archetype: "gpuMemory", params: { kind: "shared" } },
     related: ["cuda_syncthreads", "cuda_bank_conflicts", "cuda_kernel"],
   },
   {
@@ -1711,7 +1711,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "// 32 banks, 4-byte wide (stride-1 = conflict-free):\ntile[threadIdx.x] += 1;          // GOOD: each thread → own bank\n// stride-32 = 32-way conflict (all threads → bank 0):\ntile[threadIdx.x * 32] += 1;    // BAD\n// fix: pad by 1 element per row\n__shared__ float t[NUM_ROWS][32 + 1];",
     summary: "Shared memory is divided into 32 banks; simultaneous accesses to the same bank serialise — a bank conflict.",
     note: "Stride-1 (adjacent addresses) is conflict-free. Stride-32 is the worst case: 32-way serialisation and 32× slowdown. Padding each shared-memory row by one element breaks repeated-stride patterns in 2-D tiles.",
-    visual: { archetype: "dataSharing", params: { clause: "shared" } },
+    visual: { archetype: "memAccess", params: { mode: "bank" } },
     related: ["cuda_shared", "cuda_syncthreads", "cuda_coalescing"],
   },
   {
@@ -1727,7 +1727,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "kernel<<<grid, block>>>(d_a, N);\ncudaDeviceSynchronize();   // host blocks until GPU done\ncudaMemcpy(h_a, d_a, ..., cudaMemcpyDeviceToHost); // safe",
     summary: "Blocks the calling CPU thread until all previously issued GPU work on the device completes.",
     note: "The blocking cudaMemcpy implies this; you don't need an extra cudaDeviceSynchronize before it. For finer control — waiting on one stream only — use cudaStreamSynchronize(stream) or cudaEventSynchronize(event).",
-    visual: { archetype: "barrier", params: { kind: "barrier" } },
+    visual: { archetype: "streams", params: { kind: "sync" } },
     related: ["cuda_syncthreads", "cuda_stream", "cuda_event"],
   },
   {
@@ -1743,7 +1743,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__syncwarp();                // barrier for the 32-thread warp\n__ballot_sync(0xffffffff, pred); // bitmask: which lanes have pred\n__all_sync(0xffffffff, pred);    // true iff ALL active lanes do\n__any_sync(0xffffffff, pred);    // true iff ANY active lane does",
     summary: "Warp-scope sync and voting — cheaper than __syncthreads() because they operate on the 32 threads that physically execute together.",
     note: "Required for any intra-warp shared-memory communication on Volta+ (SM 7.0+) because independent thread scheduling means the warp can now diverge inside a block.",
-    visual: { archetype: "barrier", params: { kind: "barrier" } },
+    visual: { archetype: "warpLanes", params: { op: "syncwarp" } },
     related: ["cuda_shfl", "cuda_syncthreads"],
   },
   {
@@ -1751,7 +1751,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__device__ float warpReduceSum(float val) {\n  for (int d = 16; d > 0; d >>= 1)\n    val += __shfl_down_sync(0xffffffff, val, d);\n  return val;  // lane 0 holds the sum\n}",
     summary: "Warp-level shuffle: a thread reads another thread's register directly — no shared memory needed, zero bank conflicts, ~4× faster than a shared-memory reduction.",
     note: "All 32 lanes must participate (active mask 0xffffffff). Result lands on lane 0; broadcast with __shfl_sync if all lanes need it. Requires CUDA 9+ and SM ≥ 7.0.",
-    visual: { archetype: "reduction", params: { threads: 4 } },
+    visual: { archetype: "warpLanes", params: { op: "shfl" } },
     related: ["cuda_atomics", "cuda_shared", "cuda_syncwarp"],
   },
   {
@@ -1759,7 +1759,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaStream_t s1, s2;\ncudaStreamCreate(&s1); cudaStreamCreate(&s2);\nkernelA<<<grid, block, 0, s1>>>(d_a, N);\ncudaMemcpyAsync(d_b, h_b, bytes, cudaMemcpyHostToDevice, s2);\ncudaStreamSynchronize(s1);\ncudaStreamDestroy(s1); cudaStreamDestroy(s2);",
     summary: "A stream is a GPU work queue — operations in different streams can execute concurrently, enabling compute+transfer overlap.",
     note: "The default stream (0) serialises with all other streams. Create non-NULL streams to get real concurrency. Use cudaStreamWaitEvent to express cross-stream dependencies.",
-    visual: { archetype: "forkJoin", params: { threads: 3 } },
+    visual: { archetype: "streams", params: { kind: "stream" } },
     related: ["cuda_event", "cuda_memcpy_async", "cuda_device_sync"],
   },
   {
@@ -1767,7 +1767,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaEvent_t t0, t1;\ncudaEventCreate(&t0); cudaEventCreate(&t1);\ncudaEventRecord(t0);\nkernel<<<grid, block>>>(d_a, N);\ncudaEventRecord(t1);\ncudaEventSynchronize(t1);\nfloat ms; cudaEventElapsedTime(&ms, t0, t1);\nprintf(\"%.3f ms\\n\", ms);",
     summary: "GPU timestamps and synchronisation points — the correct way to time kernels and express cross-stream dependencies.",
     note: "CPU timers (omp_get_wtime, clock()) measure host time, not GPU time. cudaEventElapsedTime gives the true kernel duration. Use cudaStreamWaitEvent(stream, event) to make one stream wait for a point in another.",
-    visual: { archetype: "barrier", params: { kind: "barrier" } },
+    visual: { archetype: "streams", params: { kind: "event" } },
     related: ["cuda_stream", "cuda_device_sync"],
   },
   {
@@ -1775,7 +1775,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "__constant__ float c_weights[256];  // 64 KB broadcast cache\n// host upload (before kernel):\ncudaMemcpyToSymbol(c_weights, h_weights, 256*sizeof(float));\n// kernel: read c_weights[i] — cached, broadcast to all threads",
     summary: "A 64 KB GPU region that is cached and broadcast to all threads reading the same address simultaneously — ideal for lookup tables and filter kernels.",
     note: "Uniform access (all threads read the same index) is fast. Divergent access (each thread reads a different index) serialises through the cache and erases the benefit.",
-    visual: { archetype: "dataSharing", params: { clause: "shared" } },
+    visual: { archetype: "gpuMemory", params: { kind: "constant" } },
     related: ["cuda_shared", "cuda_memcpy", "cuda_coalescing"],
   },
   {
@@ -1783,7 +1783,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "// COALESCED: 32 threads → 32 consecutive floats (1 transaction)\nd_a[blockIdx.x * blockDim.x + threadIdx.x] = val;\n\n// UNCOALESCED: stride-N (up to 32 transactions, N× slower)\nd_a[(blockIdx.x * blockDim.x + threadIdx.x) * stride] = val;",
     summary: "A warp's 32 threads coalesce their global memory accesses into one transaction when they touch consecutive addresses — non-coalesced access multiplies DRAM traffic by up to 32×.",
     note: "Prefer SoA (struct of arrays) layout over AoS (array of structs) for GPU data: SoA gives each thread a consecutive element; AoS gives strided accesses across fields. Profile with Nsight Compute's 'Global Memory Access Pattern' metric.",
-    visual: { archetype: "accData", params: { clause: "copy" } },
+    visual: { archetype: "memAccess", params: { mode: "coalesce" } },
     related: ["cuda_shared", "cuda_bank_conflicts", "cuda_constant"],
   },
   {
@@ -1791,7 +1791,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "int minGrid, block;\ncudaOccupancyMaxPotentialBlockSize(\n  &minGrid, &block, myKernel, 0, 0);\nint grid = (N + block - 1) / block;\nmyKernel<<<grid, block>>>(d_a, N);",
     summary: "Asks the runtime for the block size that maximises SM occupancy for a given kernel — removes the guesswork from the launch configuration.",
     note: "High occupancy helps hide memory latency by keeping the warp scheduler busy, but it isn't always fastest (it can hurt L1 cache and register pressure). Profile first.",
-    visual: { archetype: "gangs", params: { level: "gang" } },
+    visual: { archetype: "smOccupancy", params: { kind: "occupancy" } },
     related: ["cuda_kernel", "cuda_dim3", "cuda_device_prop", "cuda_launch_bounds"],
   },
   {
@@ -1799,7 +1799,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaDeviceProp p;\ncudaGetDeviceProperties(&p, 0);\nprintf(\"%s  SM %d.%d  %d SMs  %zu MB\\n\",\n  p.name, p.major, p.minor,\n  p.multiProcessorCount, p.totalGlobalMem>>20);\n// also: p.sharedMemPerBlock, p.warpSize, p.maxThreadsPerBlock",
     summary: "Query hardware specs at runtime: device name, compute capability, SM count, total memory, shared memory per block, warp size, max threads.",
     note: "Always gate features (warp primitives, tensor cores, cooperative groups) on the compute capability you query here — never hardcode SM ≥ 7.0 assumptions.",
-    visual: { archetype: "offload", params: { kind: "parallel" } },
+    visual: { archetype: "gpuDevices", params: { kind: "props" } },
     related: ["cuda_occupancy", "cuda_kernel", "cuda_visible_devices"],
   },
   {
@@ -1807,7 +1807,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "// after a kernel:\ncudaError_t e = cudaGetLastError();\nif (e != cudaSuccess)\n  fprintf(stderr, \"%s\\n\", cudaGetErrorString(e));\n// production pattern:\n#define CUDA_CHECK(c) do { cudaError_t _e=(c); \\\n  if(_e!=cudaSuccess){fprintf(stderr,\"%s %s:%d\\n\", \\\n  cudaGetErrorString(_e),__FILE__,__LINE__);exit(1);}}while(0)",
     summary: "Kernel launches are asynchronous — cudaGetLastError catches launch failures (bad grid/block, out of resources) after the fact.",
     note: "Wrap every API call with a CUDA_CHECK macro. For errors inside the kernel body (illegal memory access, stack overflow), call cudaDeviceSynchronize() then cudaGetLastError() to flush them to the host.",
-    visual: { archetype: "ranksMemory", params: { threads: 4 } },
+    visual: { archetype: "gpuDevices", params: { kind: "error" } },
     related: ["cuda_kernel", "cuda_device_sync", "cuda_malloc"],
   },
   {
@@ -1815,7 +1815,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "export CUDA_VISIBLE_DEVICES=0        # GPU 0 only\nexport CUDA_VISIBLE_DEVICES=0,2      # GPUs 0 and 2 (renumbered 0,1)\nexport CUDA_VISIBLE_DEVICES=\"\"        # hide all GPUs\n# Slurm sets this automatically with --gres=gpu:N",
     summary: "Controls which physical GPUs a CUDA program sees — device numbering inside the program follows the list order.",
     note: "Never hardcode physical GPU ids in cluster jobs; Slurm sets CUDA_VISIBLE_DEVICES so device 0 inside your process is always the allocated GPU.",
-    visual: { archetype: "offload", params: { kind: "parallel" } },
+    visual: { archetype: "gpuDevices", params: { kind: "visible" } },
     related: ["slurm_gpu", "cuda_device_prop"],
   },
   {
@@ -1824,7 +1824,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "unsigned mask = __ballot_sync(0xffffffff, pred);\n// bit i is set iff thread i's pred is true\nint any = __any_sync(0xffffffff, pred);  // 1 if any lane true\nint all = __all_sync(0xffffffff, pred);  // 1 if all lanes true",
     summary: "Warp-wide predicate operations — broadcast a boolean across all 32 lanes and get back a bitmask (ballot), OR (any), or AND (all).",
     note: "The 0xffffffff mask activates all 32 lanes in a full warp; use __activemask() to restrict to the converged subset. Ballot is the building block for warp-level scan and population counting — the popcount(ballot) idiom counts active lanes in O(1).",
-    visual: { archetype: "gangs", params: { level: "vector" } },
+    visual: { archetype: "warpLanes", params: { op: "vote" } },
     related: ["cuda_shfl", "cuda_syncwarp", "cuda_syncthreads"],
   },
   {
@@ -1833,7 +1833,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "cudaTextureObject_t tex;\ncudaResourceDesc rd = {};  rd.resType = cudaResourceTypeLinear;\nrd.res.linear.devPtr = d_a;\nrd.res.linear.desc  = cudaCreateChannelDesc<float>();\nrd.res.linear.sizeInBytes = N * sizeof(float);\ncudaTextureDesc td = {};   td.readMode = cudaReadModeElementType;\ncudaCreateTextureObject(&tex, &rd, &td, nullptr);\n// inside kernel:\nfloat v = tex1Dfetch<float>(tex, i);\n// host cleanup:\ncudaDestroyTextureObject(tex);",
     summary: "Read-only, spatially-cached memory path backed by a separate texture cache (~10 KB/SM). Supports hardware-interpolated 1-D/2-D/3-D access and boundary-clamping modes.",
     note: "Best when access patterns are spatially local but irregular (stencils, interpolation, sparse sampling). The texture cache does not interfere with L1 — it won't evict your kernel's working set. For uniform stride-1 reads, coalesced global access is usually faster.",
-    visual: { archetype: "accData", params: { clause: "copyin" } },
+    visual: { archetype: "gpuMemory", params: { kind: "texture" } },
     related: ["cuda_constant", "cuda_coalescing", "cuda_malloc"],
   },
   {
@@ -1842,7 +1842,7 @@ export const ENTRIES: RefEntry[] = [
     signature: "#include <cub/cub.cuh>\n// device-wide inclusive prefix sum:\nvoid  *d_tmp = nullptr;  size_t  tmp_sz = 0;\ncub::DeviceScan::InclusiveSum(d_tmp, tmp_sz, d_in, d_out, N); // size query\ncudaMalloc(&d_tmp, tmp_sz);\ncub::DeviceScan::InclusiveSum(d_tmp, tmp_sz, d_in, d_out, N); // compute\n// also: DeviceReduce::Sum, DeviceSort::StableSortKeys, DeviceSelect::Flagged, …",
     summary: "Header-only CUDA library of optimised device-wide parallel primitives — reduce, inclusive/exclusive scan, sort, stream compaction, histogram — with tuned kernels per GPU generation.",
     note: "CUB scan is the standard prefix-sum building block for GPU radix sort, stream compaction (keeping only valid elements), and segmented reduce. The two-call pattern (nullptr first to query temp-storage size, then allocate and run) is a CUB idiom for all device-wide APIs.",
-    visual: { archetype: "reduction", params: { threads: 4 } },
+    visual: { archetype: "warpLanes", params: { op: "cub" } },
     related: ["cuda_shared", "cuda_syncthreads", "omp_scan", "mpi_scan"],
   },
 ];
