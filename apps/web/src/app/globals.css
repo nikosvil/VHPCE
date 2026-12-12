@@ -242,6 +242,43 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 .intro-card-tag { font-size: 10px; font-family: var(--mono); color: var(--accent); background: rgba(76,201,240,.12); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .intro-card-body { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 
+.intro-card.on-path { border-color: var(--line-strong); }
+.intro-step { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 999px; font-size: 11px; font-family: var(--mono); font-weight: 700; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
+.intro-step.any { background: transparent; color: var(--dim); border: 1px solid var(--line-strong); font-size: 10px; }
+/* hero: a dark "screen" in both themes, text beside a lazy Three.js cluster */
+.intro-hero { display: grid; grid-template-columns: minmax(280px, .85fr) 1.15fr; gap: 0; margin-bottom: 14px; border-radius: 14px; overflow: hidden; border: 1px solid #15202f; background: radial-gradient(700px 360px at 75% 40%, rgba(76,201,240,.08), transparent 70%), #070a10; color: var(--text); }
+.intro-hero-text { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.intro-hero-title { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--strong); letter-spacing: -.3px; }
+.intro-hero-blurb { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.intro-hero .c-work { color: var(--accent); } .intro-hero .c-wait { color: var(--warn); }
+.intro-cores { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.intro-cores input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.intro-cores b { min-width: 2ch; text-align: right; font-size: 16px; color: var(--strong); }
+.intro-readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.intro-readouts > div { background: rgba(12,19,32,.8); border: 1px solid var(--line); border-radius: 10px; padding: 9px 8px; text-align: center; }
+.intro-readouts .v { display: block; font-family: var(--mono); font-size: 22px; font-weight: 700; line-height: 1.1; color: var(--text); }
+.intro-readouts .v.c-get { color: var(--accent); }
+.intro-readouts .k { display: block; margin-top: 3px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+.intro-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.intro-cta .pg-run { text-decoration: none; }
+.intro-cta .learn-link { margin-top: 0; }
+.hero3d { position: relative; min-height: 360px; touch-action: pan-y; }
+.hero3d canvas { position: absolute; inset: 0; } /* legend floats over the 3D view */
+.hero3d-legend { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 10.5px; color: var(--muted); font-family: var(--mono); pointer-events: none; z-index: 1; }
+.hero3d-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.hero3d-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.hero3d-legend .k-work { background: #4cc9f0; box-shadow: 0 0 6px #4cc9f0; }
+.hero3d-legend .k-wait { background: #c98a3f; }
+.hero3d-legend .k-pk { width: 6px; height: 6px; border-radius: 999px; background: #9be7ff; box-shadow: 0 0 5px #9be7ff; }
+.hero3d-legend .k-mem { width: 14px; height: 4px; border: 1px solid #b388ff; border-radius: 1px; }
+.hero3d-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font-size: 12px; color: var(--dim); }
+.bigidea-svg { height: 300px; }
+@media (max-width: 860px) {
+  .intro-hero { grid-template-columns: 1fr; }
+  .intro-hero .hero3d { order: -1; min-height: 240px; }
+  .intro-hero-title { font-size: 22px; }
+}
+
 /* ---- /play (head-to-head race) ---- */
 .race-lane { margin: 14px 0; }
 .race-lane-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; }

@@ -10,6 +10,7 @@ import { addHover, pct } from "./chartkit";
 
 export { C, TCOL } from "./palette";
 export * from "./lookup";
+export * from "./bigidea";
 const SYNC_F: Record<string, number> = { reduction: 0.01, atomic: 0.08, critical: 0.3 };
 const BW_FALLBACK = 40;
 const P_PEAK = 200;
