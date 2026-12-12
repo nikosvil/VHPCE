@@ -161,7 +161,9 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 .topnav-links { display: flex; gap: 10px; align-items: center; position: relative; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .topnav-links::-webkit-scrollbar { display: none; }
 .topnav-indicator { position: absolute; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; will-change: left, width; }
-.topnav-brand { color: var(--accent); font-weight: 700; letter-spacing: .3px; margin-right: 8px; font-family: var(--mono); flex: none; }
+.topnav-brand { color: var(--accent); font-weight: 700; letter-spacing: .3px; margin-right: 8px; font-family: var(--mono); flex: none; display: inline-flex; align-items: center; gap: 8px; }
+/* the logo mark keeps its own dark tile, so it reads the same in light and dark themes */
+.topnav-logo { width: 28px; height: 28px; border-radius: 7px; flex: none; display: block; }
 .topnav a { color: var(--muted); padding: 6px 12px; border-radius: 8px; border: 1px solid transparent; transition: .12s; white-space: nowrap; flex: none; }
 .theme-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; transition: .12s; }
 .theme-toggle:hover { color: var(--text); border-color: var(--line-strong); }

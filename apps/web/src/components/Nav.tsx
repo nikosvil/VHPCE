@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import BadgeToast from "./BadgeToast";
 import gsap from "gsap";
@@ -57,7 +58,7 @@ export default function Nav() {
   return (
     <>
       <nav className="topnav">
-        <span className="topnav-brand">VHPCE</span>
+        <span className="topnav-brand"><Image className="topnav-logo" src="/logo-mark.png" alt="" width={28} height={28} loading="eager" />VHPCE</span>
         <div className="topnav-links" ref={linksRef}>
           <span className="topnav-indicator" ref={indicatorRef} aria-hidden="true" />
           {LINKS.map((l) => (
