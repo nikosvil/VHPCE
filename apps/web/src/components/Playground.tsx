@@ -245,7 +245,8 @@ export default function Playground() {
             theme={theme === "light" ? "vs" : "vs-dark"}
             value={source}
             onChange={(v) => setSource(v ?? "")}
-            options={{ fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, fontFamily: "ui-monospace, monospace", tabSize: 4 }}
+            // automaticLayout: re-fit whenever the editor's box changes size, not only on window resize
+            options={{ fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, fontFamily: "ui-monospace, monospace", tabSize: 4, automaticLayout: true }}
           />
           <div className="pg-predict">
             <span className="pg-predict-q">🔮 Predict the speedup on 24 cores:</span>
