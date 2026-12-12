@@ -23,12 +23,15 @@ export type ScalingOpts = {
   predicted?: { x: number; speedup: number }[];
   /** The learner's predicted speedup range at the last x, drawn as a band. */
   guess?: [number, number] | null;
+  /** Legend / hover name for the dashed curve (default "model"). */
+  predictedLabel?: string;
 };
 
 export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult | null, opts: ScalingOpts = {}): void {
   const svg = d3.select(svgEl);
   svg.selectAll("*").remove();
   const pred = opts.predicted ?? [];
+  const predName = opts.predictedLabel ?? "model";
   const legend = pred.length > 0 || !!opts.guess;
   const W = svgEl.clientWidth || 560, H = svgEl.clientHeight || 260, m = { t: legend ? 28 : 14, r: 44, b: 34, l: 38 };
   const x = d3.scaleLinear().domain([1, MAXP]).range([m.l, W - m.r]);
@@ -86,7 +89,7 @@ export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult | null, 
       lx += 34 + label.length * 6;
     };
     if (sw.length) item("line", C.accent, "measured");
-    if (pred.length) item("dash", C.warn, "model");
+    if (pred.length) item("dash", C.warn, predName);
     if (opts.guess) item("band", C.accent2, "your guess at 24");
   }
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(6).tickFormat(d3.format("d")) as any);
@@ -100,10 +103,10 @@ export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult | null, 
         const mv = modelAt(d.x);
         return {
           px: x(d.x), py: y(d.speedup),
-          lines: [`${d.x} ${unit}`, `speedup ${fmt(d.speedup, 2)}×`, ...(mv != null ? [`model ${fmt(mv, 2)}×`] : []), `efficiency ${pct(d.efficiency)}`, `ideal ${d.x}×`],
+          lines: [`${d.x} ${unit}`, `speedup ${fmt(d.speedup, 2)}×`, ...(mv != null ? [`${predName} ${fmt(mv, 2)}×`] : []), `efficiency ${pct(d.efficiency)}`, `ideal ${d.x}×`],
         };
       })
-    : pred.map((d) => ({ px: x(d.x), py: y(d.speedup), lines: [`${d.x} ${unit}`, `model ${fmt(d.speedup, 2)}×`, `ideal ${d.x}×`] }));
+    : pred.map((d) => ({ px: x(d.x), py: y(d.speedup), lines: [`${d.x} ${unit}`, `${predName} ${fmt(d.speedup, 2)}×`, `ideal ${d.x}×`] }));
   if (rows.length) addHover(svgEl, rows, W, H, m, sw.length ? C.accent : C.warn);
 }
 
@@ -267,6 +270,36 @@ function chip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   ctx.fillStyle = color; ctx.font = "600 11px ui-monospace, monospace";
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, x + w / 2, y + h / 2);
   ctx.restore();
+}
+
+/**
+ * Make every fillText on this context fit the canvas width: a caption that would run past the
+ * edge (given its textAlign) is drawn at a smaller font, and squeezed only as a last resort.
+ * Scenes are laid out for desktop widths; this keeps their captions readable on a phone without
+ * touching each scene. Safe to call every frame — the context is patched once, the width updated.
+ */
+export function fitCanvasText(ctx: CanvasRenderingContext2D, width: number): void {
+  const c = ctx as CanvasRenderingContext2D & { __fitW?: number };
+  c.__fitW = width;
+  if ((c as { __fitPatched?: boolean }).__fitPatched) return;
+  (c as { __fitPatched?: boolean }).__fitPatched = true;
+  const orig = ctx.fillText.bind(ctx);
+  ctx.fillText = (text: string, x: number, y: number, maxWidth?: number) => {
+    const W = c.__fitW ?? 0, pad = 4;
+    const al = ctx.textAlign;
+    const room = al === "center" ? 2 * Math.min(x, W - x) - pad * 2
+      : al === "right" || al === "end" ? x - pad
+      : W - x - pad;
+    const need = ctx.measureText(text).width;
+    if (!(W > 0) || room <= 0 || need <= room) { if (maxWidth != null) orig(text, x, y, maxWidth); else orig(text, x, y); return; }
+    const font = ctx.font, m = /(\d+(?:\.\d+)?)px/.exec(font);
+    if (m) {
+      const size = parseFloat(m[1]), next = Math.max(8, Math.floor(size * room / need * 10) / 10);
+      ctx.font = font.replace(m[0], next + "px");
+      orig(text, x, y, room);
+      ctx.font = font;
+    } else orig(text, x, y, room);
+  };
 }
 
 export type SceneFn = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number, res: ExperimentResult) => void;

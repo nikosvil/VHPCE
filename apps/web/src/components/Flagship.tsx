@@ -7,7 +7,7 @@ import {
   SIMD_WIDTHS, BANK_STRIDES,
 } from "@vhpce/perf-models";
 import { Explain, ExplainMeasured } from "@vhpce/explain";
-import { drawScaling, drawRoofline, drawOccupancy, drawSweep, scenes } from "@vhpce/viz";
+import { drawScaling, drawRoofline, drawOccupancy, drawSweep, scenes, fitCanvasText } from "@vhpce/viz";
 import { fmt, type ExperimentResult, type RunnerData, type Explanation } from "@vhpce/profile-schema";
 import { health, runJob } from "../lib/runner";
 import Term from "./Term";
@@ -280,7 +280,7 @@ export default function Flagship() {
   // Canvas scene animation loop (reads latest result via ref)
   const loop = useCanvasLoop(canvasRef, (ctx, w, h, t) => {
     const r = resultRef.current;
-    if (r) { const fn = scenes[r.experimentId]; if (fn) fn(ctx, w, h, t, r); }
+    if (r) { const fn = scenes[r.experimentId]; if (fn) { fitCanvasText(ctx, w); fn(ctx, w, h, t, r); } }
   }, { timeScale: 0.35, stepMs: 400 });
   useEffect(() => { loop.redraw(); }, [result, loop]);
 

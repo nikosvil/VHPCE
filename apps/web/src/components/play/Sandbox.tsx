@@ -114,6 +114,30 @@ function SandboxChart({ serial, maxP, mode }: { serial: number; maxP: number; mo
               fill="none" strokeLinejoin="round" strokeLinecap="round" />
       )}
 
+      {/* Where you are: the speedup at the chosen thread count */}
+      {(mode === "amdahl" || mode === "both") && (() => {
+        const v = amdahl(serial, maxP);
+        return (
+          <g>
+            <circle cx={tx(maxP)} cy={ty(v)} r={4.5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={1.5} />
+            <text x={tx(maxP) - 8} y={ty(v) + (ty(v) < mt + 14 ? 14 : -8)} textAnchor="end" fontSize={10} fontWeight={700} fill="var(--accent)">
+              {fmt1(v)}× at {maxP}t
+            </text>
+          </g>
+        );
+      })()}
+      {(mode === "gustafson" || mode === "both") && (() => {
+        const v = gustafson(serial, maxP);
+        return (
+          <g>
+            <circle cx={tx(maxP)} cy={ty(v)} r={4.5} fill="var(--accent2)" stroke="var(--bg)" strokeWidth={1.5} />
+            <text x={tx(maxP) - 8} y={ty(v) + (ty(v) < mt + 14 ? 14 : -8)} textAnchor="end" fontSize={10} fontWeight={700} fill="var(--accent2)">
+              {fmt1(v)}×
+            </text>
+          </g>
+        );
+      })()}
+
       {/* X labels */}
       {xTicks.map((x) => (
         <text key={`tx${x}`} x={tx(x)} y={H - 5} textAnchor="middle"
@@ -135,6 +159,38 @@ function SandboxChart({ serial, maxP, mode }: { serial: number; maxP: number; mo
         Speedup
       </text>
     </svg>
+  );
+}
+
+// ── Runtime split: where the time goes with fixed work (Amdahl) ───────────────
+// One bar per thread count, scaled to the 1-thread run. The parallel part shrinks with threads;
+// the serial part never does — so it ends up being most of what's left.
+function TimeSplit({ serial, maxP }: { serial: number; maxP: number }) {
+  const rows = [1, Math.max(2, Math.round(maxP / 4)), maxP]
+    .filter((p, i, a) => a.indexOf(p) === i && p <= maxP)
+    .map((p) => {
+      const par = (1 - serial) / p, total = serial + par;
+      return { p, ser: serial, par, total, serShare: total > 0 ? serial / total : 0 };
+    });
+  const last = rows[rows.length - 1];
+  return (
+    <div className="sbox-split" aria-label="Runtime split between serial and parallel work">
+      <div className="sbox-split-title">Where the time goes (same work, 1 thread = 100%)</div>
+      {rows.map((r) => (
+        <div className="sbox-split-row" key={r.p}>
+          <span className="sbox-split-p">{r.p}t</span>
+          <div className="sbox-split-track">
+            <span className="ser" style={{ width: `${r.ser * 100}%` }} />
+            <span className="par" style={{ width: `${r.par * 100}%` }} />
+          </div>
+          <span className="sbox-split-v">{fmt1(r.total * 100)}%</span>
+        </div>
+      ))}
+      <div className="sbox-split-key">
+        <span><i className="ser" />serial part</span><span><i className="par" />parallel part</span>
+        {serial > 0 && <b>At {last.p} threads the serial part is {(last.serShare * 100).toFixed(0)}% of the remaining runtime.</b>}
+      </div>
+    </div>
   );
 }
 
@@ -242,6 +298,8 @@ export default function Sandbox() {
             )}
           </div>
         </div>
+
+        {(mode === "amdahl" || mode === "both") && <TimeSplit serial={serial} maxP={maxP} />}
 
         {/* ── Metrics ── */}
         <div style={{ marginTop: 12 }}>

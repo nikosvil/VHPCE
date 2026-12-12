@@ -434,6 +434,9 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 .term { position: relative; border-bottom: 1px dotted var(--accent); cursor: help; color: inherit; }
 .term-pop { visibility: hidden; opacity: 0; position: absolute; left: 0; bottom: 130%; z-index: 20; width: min(240px, calc(100vw - 48px)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; line-height: 1.45; color: var(--muted); font-family: var(--sans); box-shadow: 0 8px 24px rgba(0,0,0,.5); transition: opacity .12s; pointer-events: none; }
 .term:hover .term-pop, .term:focus .term-pop { visibility: visible; opacity: 1; }
+/* a hidden popover near the right edge still widened the page on phones (sideways scroll),
+   so it leaves the layout entirely until it is shown */
+.term:not(:hover):not(:focus) .term-pop { display: none; }
 .ref-terms .term { margin-right: 4px; font-family: var(--mono); font-size: 12px; }
 
 /* ---- playback controls for animated canvases ---- */
@@ -472,3 +475,27 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 .lookup .chart svg { height: 300px; }
 .lookup-read { margin: 12px 2px 4px; font-size: 13px; line-height: 1.55; color: var(--text); }
 .lookup-note { margin: 4px 2px 0; font-size: 11px; color: var(--dim); }
+
+/* ---- Phase 4: Sandbox runtime split, Playground fit note + efficiency strip ---- */
+.sbox-split { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.sbox-split-title { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .8px; font-weight: 600; margin-bottom: 8px; }
+.sbox-split-row { display: grid; grid-template-columns: 34px 1fr 52px; gap: 8px; align-items: center; margin: 5px 0; }
+.sbox-split-p, .sbox-split-v { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.sbox-split-v { text-align: right; color: var(--text); }
+.sbox-split-track { display: flex; height: 14px; border-radius: 4px; background: rgba(127,140,160,.12); overflow: hidden; }
+.sbox-split-track span { height: 100%; transition: width .25s ease; }
+.sbox-split .ser { background: var(--warn); }
+.sbox-split .par { background: var(--accent); }
+.sbox-split-key { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.sbox-split-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.sbox-split-key b { color: var(--text); font-weight: 600; flex-basis: 100%; }
+.pg-fit { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-top: 8px; }
+.pg-fit b { color: var(--warn); }
+.pg-eff { margin-top: 12px; }
+.pg-eff-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.pg-eff-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 4px; }
+.pg-eff-cell { position: relative; height: 54px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); overflow: hidden; cursor: pointer; padding: 0; font: inherit; color: var(--text); }
+.pg-eff-cell .fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--e) * 100%); background: var(--c); opacity: .28; transition: height .3s ease; }
+.pg-eff-cell .pct { position: relative; display: block; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--c); margin-top: 9px; }
+.pg-eff-cell .t { position: relative; display: block; font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 3px; }
+.pg-eff-cell.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }

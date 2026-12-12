@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Editor from "@monaco-editor/react";
 import { drawScaling } from "@vhpce/viz";
 import { fmt } from "@vhpce/profile-schema";
 import { health, runJob, type Phase } from "../lib/runner";
-import { PRED_BUCKETS, bucketOf, bucketLabel } from "../lib/buckets";
+import { PRED_BUCKETS, bucketOf, bucketLabel, bucketRange } from "../lib/buckets";
 import { recordRun, recordPredict } from "../lib/badges";
 import { EXAMPLES, type Example } from "./playground-examples";
 import Term from "./Term";
@@ -57,6 +57,22 @@ function buildResult(points: Point[]) {
     { k: "Single-thread", v: fmt(t1, 0) + " ms", tone: "" },
   ];
   return { sweep, current, peak, metrics };
+}
+
+// Best-fit Amdahl serial fraction for the measured sweep: least squares on
+// 1/S - 1/p = s·(1 - 1/p), which is linear in s. The curve it gives is the "textbook" version of
+// this program — where the measurement falls below it, something beyond serial code (contention,
+// bandwidth, overhead) is costing time.
+function amdahlFit(sweep: { x: number; speedup: number }[]) {
+  let num = 0, den = 0;
+  for (const d of sweep) {
+    if (d.x <= 1 || !(d.speedup > 0)) continue;
+    const a = 1 / d.speedup - 1 / d.x, b = 1 - 1 / d.x;
+    num += a * b; den += b * b;
+  }
+  const s = den > 0 ? Math.min(1, Math.max(0, num / den)) : 0;
+  const curve = Array.from({ length: 24 }, (_, i) => i + 1).map((x) => ({ x, speedup: 1 / (s + (1 - s) / x) }));
+  return { s, curve };
 }
 
 function heroColor(e: number) {
@@ -143,16 +159,21 @@ export default function Playground() {
   }, []);
 
   const points = data?.points || null;
-  const result = points && points.length ? buildResult(points) : null;
+  const result = useMemo(() => (points && points.length ? buildResult(points) : null), [points]);
   // thread-count explorer: which measured count is in focus (defaults to the full run, max threads)
   const focusX = result ? (focus ?? result.current.x) : null;
   const te = result && focusX != null ? threadEffect(result, focusX) : null;
+  const fit = useMemo(() => (result ? amdahlFit(result.sweep) : null), [result]);
+  const chartOpts = useMemo(
+    () => ({ predicted: fit?.curve, predictedLabel: "Amdahl fit", guess: predict ? bucketRange(predict) : null }),
+    [fit, predict],
+  );
 
   useEffect(() => {
-    if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never);
-  }, [result, focusX]);
+    if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never, chartOpts);
+  }, [result, focusX, chartOpts]);
   useResizeRedraw(svgRef, () => {
-    if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never);
+    if (result && svgRef.current) drawScaling(svgRef.current, { ...result, focusX } as never, chartOpts);
   });
 
   async function run() {
@@ -296,6 +317,28 @@ export default function Playground() {
                 ))}
               </div>
               <div className="chart" style={{ marginTop: 12 }}><svg ref={svgRef} /></div>
+              {fit && (
+                <div className="pg-fit">
+                  Dashed line: plain Amdahl&apos;s law with a best-fit <b>{fmt(fit.s * 100, 1)}%</b> serial part.
+                  {result.sweep.some((d) => d.x > 1 && d.speedup < 0.85 * fit.curve[d.x - 1].speedup)
+                    ? " Where the measured line drops below it, something besides serial code is costing time — contention, memory bandwidth or overhead."
+                    : " The measurement tracks it closely, so serial code explains most of the scaling."}
+                </div>
+              )}
+              <div className="pg-eff" role="group" aria-label="Efficiency at each thread count">
+                <div className="pg-eff-label">Efficiency per thread count — how much of each core is doing useful work</div>
+                <div className="pg-eff-strip">
+                  {result.sweep.map((d) => (
+                    <button key={d.x} className={"pg-eff-cell" + (focusX === d.x ? " on" : "")} onClick={() => setFocus(d.x)}
+                      title={`${d.x} threads: ${fmt(d.efficiency * 100, 0)}% efficiency`}
+                      style={{ ["--e" as string]: Math.max(0, Math.min(1, d.efficiency)), ["--c" as string]: heroColor(d.efficiency) }}>
+                      <span className="fill" />
+                      <span className="pct">{fmt(d.efficiency * 100, 0)}%</span>
+                      <span className="t">{d.x}t</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               {te && (
                 <div className="pg-threads">
                   <div className="pg-threads-label">🧵 Explore thread count — how many cores actually help?</div>
