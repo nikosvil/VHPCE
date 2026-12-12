@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import AnimatedCard from "./AnimatedCard";
 import { archetypes } from "./reference/archetypes";
 import { ENTRIES, TECHS, ESSENTIAL, type RefEntry, type Tech } from "./reference/entries";
@@ -11,6 +12,13 @@ import Term from "./Term";
 import Glossed from "./Glossed";
 import PlaybackBar from "./PlaybackBar";
 import { useCanvasLoop } from "../lib/useCanvasLoop";
+
+/** Scenes that draw one lane per thread/rank: the most lanes each can show, and its default. */
+// d3-based charts, loaded on the client only so they stay out of the first bundle
+const LookupCharts = dynamic(() => import("./reference/LookupCharts"), { ssr: false, loading: () => <div className="card lookup lookup-loading" /> });
+
+const LANE_MAX: Record<string, number> = { forkJoin: 8, worksharing: 6, reduction: 6, ranksMemory: 6, tasks: 4 };
+const LANE_DEFAULT: Record<string, number> = { forkJoin: 6, worksharing: 4, reduction: 4, ranksMemory: 4, tasks: 3 };
 
 type Filter = "All" | Tech;
 
@@ -56,12 +64,23 @@ export default function Reference() {
   const selRef = useRef(sel);
   useEffect(() => { selRef.current = sel; });
 
+  // −/+ on the thread (or rank) count, for scenes that draw one lane per thread
+  const maxLanes = LANE_MAX[sel.visual.archetype];
+  const [laneOverride, setLaneOverride] = useState<{ id: string; n: number } | null>(null);
+  const lanesN = laneOverride?.id === sel.id ? laneOverride.n : Math.min(sel.visual.params?.threads ?? LANE_DEFAULT[sel.visual.archetype] ?? 4, maxLanes ?? 8);
+  const stepLanes = (d: number) => setLaneOverride((prev) => {
+    const base = prev?.id === sel.id ? prev.n : lanesN;
+    return { id: sel.id, n: Math.max(2, Math.min(maxLanes ?? 8, base + d)) };
+  });
+  const lanesRef = useRef(lanesN);
+  useEffect(() => { lanesRef.current = lanesN; });
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loop = useCanvasLoop(canvasRef, (ctx, w, h, t) => {
     const e = selRef.current;
-    archetypes[e.visual.archetype]?.(ctx, w, h, t, { ...e.visual.params, tech: e.tech });
+    archetypes[e.visual.archetype]?.(ctx, w, h, t, { ...e.visual.params, tech: e.tech, threads: lanesRef.current });
   });
-  useEffect(() => { loop.redraw(); }, [sel, loop]);
+  useEffect(() => { loop.redraw(); }, [sel, lanesN, loop]);
 
   // contextual glossary terms: glossary keys that appear in this entry's text
   const haystack = `${sel.name} ${sel.summary} ${sel.note ?? ""} ${sel.category}`.toLowerCase();
@@ -127,7 +146,15 @@ export default function Reference() {
           <pre className="code ref-sig">{(lang === "Fortran" ? (sel.signatureF ?? toFortran(sel.signature, sel.tech)) : sel.signature).split("\n").map((ln, i) => <div className="ln" key={i}>{ln || " "}</div>)}</pre>
           <p className="ref-summary"><Glossed>{sel.summary}</Glossed></p>
           <div className="ref-canvas"><canvas className="viz" ref={canvasRef} /></div>
-          <PlaybackBar loop={loop} />
+          <PlaybackBar loop={loop}>
+            {maxLanes && (
+              <span className="pb-speed" aria-label={sel.tech === "MPI" ? "Ranks" : "Threads"}>
+                <button onClick={() => stepLanes(-1)} disabled={lanesN <= 2} aria-label="Fewer">−</button>
+                <span className="pb-count">{lanesN} {sel.tech === "MPI" ? "ranks" : "threads"}</span>
+                <button onClick={() => stepLanes(1)} disabled={lanesN >= maxLanes} aria-label="More">+</button>
+              </span>
+            )}
+          </PlaybackBar>
           {sel.note && (
             <div className="eb how" style={{ marginTop: 12 }}>
               <div className="t">Good to know</div>
@@ -153,6 +180,8 @@ export default function Reference() {
           )}
         </section>
       </AnimatedCard>
+
+      <LookupCharts />
 
       <footer className="note">
         Conceptual animations to build intuition — every entry maps to a reusable visual <b>archetype</b>, so the

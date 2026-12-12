@@ -1,12 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { CanvasLoop } from "../lib/useCanvasLoop";
 
 const SPEEDS = [0.5, 1, 2];
 const SERVER_SNAP = { playing: true, speed: 1, tick: 0 };
 
-export default function PlaybackBar({ loop, tickLabel = "tick" }: { loop: CanvasLoop; tickLabel?: string }) {
+export default function PlaybackBar({ loop, tickLabel = "tick", children }: { loop: CanvasLoop; tickLabel?: string; children?: ReactNode }) {
   const s = useSyncExternalStore(loop.subscribe, loop.snapshot, () => SERVER_SNAP);
   return (
     <div className="playbar" role="group" aria-label="Animation controls">
@@ -20,6 +20,7 @@ export default function PlaybackBar({ loop, tickLabel = "tick" }: { loop: Canvas
           <button key={v} className={s.speed === v ? "on" : ""} onClick={() => loop.setSpeed(v)} aria-pressed={s.speed === v}>{v}×</button>
         ))}
       </span>
+      {children}
       <span className="pb-tick" aria-live="off">{tickLabel} {s.tick}</span>
     </div>
   );

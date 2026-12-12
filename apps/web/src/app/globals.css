@@ -398,6 +398,8 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 .playbar .pb-speed button { appearance: none; border: none; background: var(--surface); color: var(--muted); padding: 0 8px; height: 26px; font-size: 11px; font-family: var(--mono); cursor: pointer; }
 .playbar .pb-speed button + button { border-left: 1px solid var(--line); }
 .playbar .pb-speed button.on { background: var(--surface-hover); color: var(--text); font-weight: 700; }
+.playbar .pb-speed button:disabled { opacity: .4; cursor: default; }
+.playbar .pb-count { display: inline-flex; align-items: center; padding: 0 8px; font-size: 11px; font-family: var(--mono); color: var(--text); border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--surface); }
 .playbar .pb-tick { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--dim); }
 
 /* ---- D3 chart hover readout (drawn inside the SVG) ---- */
@@ -407,3 +409,18 @@ footer.note code { font-family: var(--mono); color: var(--muted); background: va
 /* ---- /lab (heat-equation mini-lab) ---- */
 .lab-canvas { flex: none; width: 100%; aspect-ratio: 1 / 1; image-rendering: pixelated; }
 .conv-canvas { width: 100%; height: 96px; display: block; border-radius: 8px; background: #0a0f18; border: 1px solid #1d2838; }
+
+/* quick-lookup charts under /reference */
+.lookup { margin-top: 18px; }
+.lookup-loading { min-height: 380px; }
+.lookup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.lookup-head h2 { margin: 0; font-size: 15px; }
+.lookup-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.lookup-tabs .tab { padding: 6px 11px; font-size: 12px; }
+.lookup-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+.lookup-slider { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.lookup-slider input[type=range] { width: 160px; }
+.lookup-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.lookup .chart svg { height: 300px; }
+.lookup-read { margin: 12px 2px 4px; font-size: 13px; line-height: 1.55; color: var(--text); }
+.lookup-note { margin: 4px 2px 0; font-size: 11px; color: var(--dim); }
