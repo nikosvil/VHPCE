@@ -11,3 +11,7 @@ export const PRED_BUCKETS: { id: string; label: string }[] = [
 export const bucketOf = (sp: number) => (sp < 1 ? "slower" : sp < 3 ? "none" : sp < 12 ? "partial" : "strong");
 
 export const bucketLabel = (id: string) => PRED_BUCKETS.find((b) => b.id === id)?.label ?? id;
+
+/** Speedup range a bucket covers at 24 cores, for drawing the learner's guess on a chart. */
+export const bucketRange = (id: string): [number, number] | null =>
+  ({ slower: [0, 1], none: [1, 3], partial: [3, 12], strong: [12, 24] } as Record<string, [number, number]>)[id] ?? null;

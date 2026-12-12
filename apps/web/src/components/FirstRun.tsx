@@ -1,27 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { prefersMotion, E } from "../lib/animation";
 import { drawScaling } from "@vhpce/viz";
 import { fmt } from "@vhpce/profile-schema";
 import { health, runJob, type Phase } from "../lib/runner";
-import { PRED_BUCKETS, bucketOf, bucketLabel } from "../lib/buckets";
+import { PRED_BUCKETS, bucketOf, bucketLabel, bucketRange } from "../lib/buckets";
 import { recordRun, recordPredict } from "../lib/badges";
 import { EXAMPLES } from "./playground-examples";
 import ExplainerVideo from "./ExplainerVideo";
 import { useResizeRedraw } from "../lib/useResizeRedraw";
+import StepModel from "./start/StepModel";
+import { START_SCENES, MODEL, lineMatches, modelCurve, SLURM_SCRIPT } from "./start/scenes";
 
 // A hands-on "New to HPC? Start here" path: three runs on real cores that tell one story —
 // parallel works (hello) -> the obvious sum doesn't scale (atomic) -> the fix scales (reduction).
-// Each step runs live through the gateway; if it's offline, the narrative still teaches.
+// Each step runs live through the gateway; if it's offline, the model animations and curves still teach.
+// A last, optional bonus step shows how the same program is submitted to a Slurm cluster.
 
 const SWEEP = [1, 2, 4, 8, 16, 24];
 const src = (id: string) => EXAMPLES.find((e) => e.id === id)?.source ?? "";
 
 type Step = {
   exId: string;
+  /** Offline model animation (start/scenes.ts) */
+  scene: string;
+  /** Source to show instead of the example's (the bonus step shows a batch script). */
+  code?: string;
+  /** Bonus step: explained, not run on the gateway. */
+  bonus?: boolean;
   kicker: string;
   title: string;
   intro: string;
@@ -32,6 +41,7 @@ type Step = {
 const STEPS: Step[] = [
   {
     exId: "hello",
+    scene: "hello",
     kicker: "Step 1 — Meet your threads",
     title: "Run your first parallel program",
     intro:
@@ -43,6 +53,7 @@ const STEPS: Step[] = [
   },
   {
     exId: "sync",
+    scene: "sync",
     kicker: "Step 2 — The trap",
     title: "Sum 60 million numbers… the obvious way",
     intro:
@@ -58,6 +69,7 @@ const STEPS: Step[] = [
   },
   {
     exId: "reduction",
+    scene: "reduction",
     kicker: "Step 3 — The fix",
     title: "Same sum, one change",
     intro:
@@ -68,6 +80,19 @@ const STEPS: Step[] = [
       sp == null
         ? "With the gateway running this scales near-linearly — private partials remove the bottleneck."
         : `${fmt(sp, 1)}× on 24 cores — that's the payoff. You just turned a non-scaling program into a scaling one by changing how threads share memory.`,
+  },
+  {
+    exId: "reduction",
+    scene: "slurm",
+    code: SLURM_SCRIPT,
+    bonus: true,
+    kicker: "Bonus — Run it on a cluster",
+    title: "The same program as a batch job",
+    intro:
+      "On a real HPC cluster you don't run programs directly: you write a short batch script that asks for resources, and the Slurm scheduler runs it on a compute node when they're free. This script asks for one node with 24 cores for 5 minutes, then runs the reduction program from Step 3.",
+    expect:
+      "Watch the job go from the login node into the queue (PENDING), onto a compute node (RUNNING), and into accounting (COMPLETED). The script lines light up as each one takes effect.",
+    verdict: () => "",
   },
 ];
 
@@ -97,6 +122,7 @@ export default function FirstRun() {
   const [results, setResults] = useState<Record<number, Res>>({});
   const [running, setRunning] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase | null>(null);
+  const [modelPhase, setModelPhase] = useState("");
   const svgRef = useRef<SVGSVGElement>(null);
   const runId = useRef(0);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -125,13 +151,21 @@ export default function FirstRun() {
     return () => { tl.kill(); };
   }, [step]);
 
-  // draw the scaling chart whenever this step's result changes
-  useEffect(() => {
-    if (res?.points && res.points.length && svgRef.current) drawScaling(svgRef.current, toScaling(res.points) as never);
-  }, [res]);
-  useResizeRedraw(svgRef, () => {
-    if (res?.points && res.points.length && svgRef.current) drawScaling(svgRef.current, toScaling(res.points) as never);
-  });
+  // Scaling chart: the model curve (dashed) appears once the learner has predicted, so it doesn't give
+  // the answer away; the measured curve is drawn over it after a run.
+  const guess = predict[step];
+  const measured = res?.points && res.points.length ? res.points : null;
+  const showChart = !s.bonus && (!!guess || !!measured);
+  const exId = s.exId;
+  const drawChart = useCallback(() => {
+    if (!svgRef.current || !showChart) return;
+    drawScaling(svgRef.current, measured ? (toScaling(measured) as never) : null, {
+      predicted: modelCurve(exId),
+      guess: guess ? bucketRange(guess) : null,
+    });
+  }, [showChart, measured, guess, exId]);
+  useEffect(() => { drawChart(); }, [drawChart]);
+  useResizeRedraw(svgRef, drawChart);
 
   function run() {
     if (running != null) return;
@@ -158,25 +192,29 @@ export default function FirstRun() {
       .finally(() => { if (my === runId.current) { setRunning(null); setPhase(null); } });
   }
 
-  const codeLines = src(s.exId).split("\n");
-  const done = step === STEPS.length - 1 && !!res?.points;
+  const codeLines = (s.code ?? src(s.exId)).replace(/\n$/, "").split("\n");
+  const hlPats = START_SCENES[s.scene]?.phases[modelPhase]?.lines;
+  const hl = codeLines.map((ln) => lineMatches(ln, hlPats));
+  const activeLine = codeLines.find((_, i) => hl[i]);
+  const model24 = MODEL[s.exId]?.(24) ?? null;
+  const done = !!results[2]?.points || !!s.bonus;
 
   return (
     <main className="app">
       <header className="top">
         <div className="brand">
           <h1><span className="why">Start</span> Here</h1>
-          <div className="sub">New to HPC? Three runs on real cores tell the whole story — parallel works, the obvious way is slow, and the fix.</div>
+          <div className="sub">New to HPC? Three runs on real cores tell the whole story — parallel works, the obvious way is slow, and the fix. Then a bonus: running it on a cluster.</div>
         </div>
         <div className="fr-progress">
           {STEPS.map((_, i) => (
-            <span key={i} className={"fr-dot" + (i === step ? " on" : "") + (results[i]?.points ? " done" : "")} />
+            <span key={i} title={STEPS[i].kicker} className={"fr-dot" + (i === step ? " on" : "") + (results[i]?.points ? " done" : "") + (STEPS[i].bonus ? " bonus" : "")} />
           ))}
         </div>
       </header>
 
       {!runnerOk && (
-        <div className="banner">The gateway is offline, so the runs won&apos;t execute — but the story below still teaches. Start it with <code>docker compose -f infra/docker/compose.yml up</code> to run on real cores.</div>
+        <div className="banner">The gateway is offline, so the runs won&apos;t execute — but the model animations and curves below still show what happens. Start it with <code>docker compose -f infra/docker/compose.yml up</code> to run on real cores.</div>
       )}
 
       <div className="fr-grid" ref={gridRef}>
@@ -184,13 +222,13 @@ export default function FirstRun() {
           <div className="fr-kicker">{s.kicker}</div>
           <h2><span>{s.title}</span></h2>
           <p className="learn-blurb">{s.intro}</p>
-          {s.exId === "reduction" && (
+          {s.exId === "reduction" && !s.bonus && (
             <ExplainerVideo src="/animations/reduction-tree.mp4" poster="/animations/reduction-tree.png" title="Why tree reduction scales" />
           )}
           <div className="code">
-            {codeLines.map((ln, i) => <div key={i} className="ln">{ln || " "}</div>)}
+            {codeLines.map((ln, i) => <div key={i} className={"ln" + (hl[i] ? " hl" : "")}>{ln || " "}</div>)}
           </div>
-          <div className="pg-predict">
+          {!s.bonus && <div className="pg-predict">
             <span className="pg-predict-q">🔮 First, predict: speedup on 24 cores?</span>
             <div className="seg fix">
               {PRED_BUCKETS.map((b) => (
@@ -208,11 +246,13 @@ export default function FirstRun() {
                 />
               </div>
             )}
-          </div>
+          </div>}
           <div className="fr-runrow">
+            {s.bonus ? <span className="fr-bonus-note">Explained here; run it on your own cluster account.</span> : (
             <button className="pg-run" disabled={!runnerOk || isRunning} onClick={run}>
               {isRunning ? (phase === "queued" ? "Queued…" : "Running on 24 cores…") : res?.points ? "Run again ▸" : "Run on 24 cores ▸"}
             </button>
+            )}
             <div className="fr-nav">
               <button className="step-btn" disabled={step === 0} onClick={() => setStep((x) => Math.max(0, x - 1))}>◀ Back</button>
               <button className="step-btn play" disabled={step === STEPS.length - 1} onClick={() => setStep((x) => Math.min(STEPS.length - 1, x + 1))}>Next ▶</button>
@@ -222,8 +262,33 @@ export default function FirstRun() {
 
         <section className="card">
           <h2><span>What happens</span></h2>
+          <StepModel key={s.scene} sceneId={s.scene} phase={modelPhase} onPhase={setModelPhase} activeLine={activeLine} />
           {!res && !isRunning && (
-            <div className="eb what"><div className="t">Before you run</div><div className="body">{s.expect}</div></div>
+            <div className="eb what" style={{ marginTop: 12 }}><div className="t">{s.bonus ? "What to watch" : "Before you run"}</div><div className="body">{s.expect}</div></div>
+          )}
+          {s.bonus && (
+            <div className="eb exp" style={{ marginTop: 12 }}>
+              <div className="t">On a real cluster</div>
+              <div className="body">
+                Save the script as <code>job.sh</code> next to <code>sum.c</code>, submit it with <code>sbatch job.sh</code>, check on it with <code>squeue -u $USER</code>,
+                and read the result in <code>sum-&lt;jobid&gt;.out</code>. <code>seff &lt;jobid&gt;</code> tells you how well it used the 24 cores.
+              </div>
+            </div>
+          )}
+          {!s.bonus && !showChart && (
+            <div className="askai-note" style={{ marginTop: 12 }}>🔮 Make your prediction to reveal the model&apos;s scaling curve.</div>
+          )}
+          {showChart && !measured && (
+            <>
+              <div className="fr-chart-title">Speedup vs threads — the model&apos;s expectation</div>
+              <div className="chart"><svg ref={svgRef} /></div>
+              {guess && model24 != null && (
+                <div className={"pg-reveal " + (bucketOf(model24) === guess ? "hit" : "miss")} style={{ marginTop: 12 }}>
+                  The model expects about <b>{fmt(model24, 1)}×</b> on 24 cores ({bucketLabel(bucketOf(model24))}); you guessed <b>{bucketLabel(guess)}</b>.{" "}
+                  {runnerOk ? "Run it to see whether the real cores agree." : "Start the gateway to check it against real cores."}
+                </div>
+              )}
+            </>
           )}
           {isRunning && <div className="askai-note">{phase === "queued" ? "Queued — waiting for the runner…" : "Compiling and sweeping 1 → 24 threads on your cores…"}</div>}
           {res?.error && (
@@ -235,7 +300,8 @@ export default function FirstRun() {
                 <div className="big" style={{ color: sp && sp > 4 ? "var(--good)" : sp && sp > 1.5 ? "var(--warn)" : "var(--bad)" }}>{sp ? fmt(sp, 1) + "×" : "—"}</div>
                 <div className="cap">speedup on {res.cores ?? 24} cores</div>
               </div>
-              <div className="chart" style={{ marginTop: 8 }}><svg ref={svgRef} /></div>
+              <div className="fr-chart-title">Speedup vs threads — measured vs model</div>
+              <div className="chart"><svg ref={svgRef} /></div>
               {predict[step] && (
                 <div className={"pg-reveal " + (bucketOf(sp ?? 0) === predict[step] ? "hit" : "miss")} style={{ marginTop: 12 }}>
                   {bucketOf(sp ?? 0) === predict[step] ? "✓ Nice call — " : "✗ Not what you guessed — "}
@@ -259,7 +325,7 @@ export default function FirstRun() {
             <Link className="learn-link" href="/playground">▶ Try all 11 examples in the Playground</Link>
             <Link className="learn-link" href="/">→ Isolate each kind of slowdown in the Flagship</Link>
             <Link className="learn-link" href="/compare">→ Compare the textbook model vs the real silicon</Link>
-            <Link className="learn-link" href="/reference">→ Look up any OpenMP / MPI / OpenACC directive</Link>
+            <Link className="learn-link" href="/reference">→ Look up any OpenMP / MPI / CUDA directive or Slurm command</Link>
           </div>
         </section>
       )}

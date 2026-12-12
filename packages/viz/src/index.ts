@@ -17,10 +17,19 @@ const MAXP = 24;
 
 /* =============================== D3 charts =============================== */
 
-export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult): void {
+export type ScalingOpts = {
+  /** A model curve drawn dashed under the measured one (or alone, when nothing is measured yet). */
+  predicted?: { x: number; speedup: number }[];
+  /** The learner's predicted speedup range at the last x, drawn as a band. */
+  guess?: [number, number] | null;
+};
+
+export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult | null, opts: ScalingOpts = {}): void {
   const svg = d3.select(svgEl);
   svg.selectAll("*").remove();
-  const W = svgEl.clientWidth || 560, H = svgEl.clientHeight || 260, m = { t: 14, r: 44, b: 34, l: 38 };
+  const pred = opts.predicted ?? [];
+  const legend = pred.length > 0 || !!opts.guess;
+  const W = svgEl.clientWidth || 560, H = svgEl.clientHeight || 260, m = { t: legend ? 28 : 14, r: 44, b: 34, l: 38 };
   const x = d3.scaleLinear().domain([1, MAXP]).range([m.l, W - m.r]);
   const y = d3.scaleLinear().domain([0, MAXP]).range([H - m.b, m.t]);
   const ye = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
@@ -28,41 +37,73 @@ export function drawScaling(svgEl: SVGSVGElement, res: ExperimentResult): void {
     .attr("class", "grid-line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", (d) => y(d)).attr("y2", (d) => y(d));
   svg.append("line").attr("x1", x(1)).attr("y1", y(1)).attr("x2", x(MAXP)).attr("y2", y(MAXP))
     .attr("stroke", "#33405a").attr("stroke-width", 2).attr("stroke-dasharray", "5 5");
-  const sw = res.sweep;
-  const t1 = sw[0]?.time || 1;
-  const hasVariance = sw.some((s) => s.timeMin != null && s.timeMax != null);
-  if (hasVariance) {
-    const area = d3.area<SweepPoint>()
-      .x((d) => x(d.x))
-      .y0((d) => y(d.timeMax != null ? t1 / d.timeMax : d.speedup))
-      .y1((d) => y(d.timeMin != null ? t1 / d.timeMin : d.speedup))
-      .curve(d3.curveMonotoneX);
-    svg.append("path").datum(sw).attr("fill", C.accent).attr("opacity", 0.1).attr("d", area as any);
-  }
+  const sw = res?.sweep ?? [];
   const lineSp = d3.line<{ x: number; speedup: number }>().x((d) => x(d.x)).y((d) => y(d.speedup)).curve(d3.curveMonotoneX);
-  const lineEf = d3.line<{ x: number; efficiency: number }>().x((d) => x(d.x)).y((d) => ye(d.efficiency)).curve(d3.curveMonotoneX);
-  svg.append("path").datum(sw).attr("fill", "none").attr("stroke", C.accent2).attr("stroke-width", 1.5).attr("opacity", 0.7).attr("d", lineEf as any);
-  svg.append("path").datum(sw).attr("fill", "none").attr("stroke", C.accent).attr("stroke-width", 2.5).attr("d", lineSp as any);
-  const cur = res.current;
-  svg.append("line").attr("x1", x(cur.x)).attr("x2", x(cur.x)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "#2a3850").attr("stroke-dasharray", "3 3");
-  svg.append("circle").attr("cx", x(cur.x)).attr("cy", y(cur.speedup)).attr("r", 5).attr("fill", C.accent).attr("stroke", "#04121a").attr("stroke-width", 2);
-  // optional thread-count focus marker (Playground explorer): a highlighted point the user picked
-  if (res.focusX != null) {
-    const fp = sw.find((s) => s.x === res.focusX);
-    if (fp) {
-      svg.append("line").attr("x1", x(fp.x)).attr("x2", x(fp.x)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", C.accent2).attr("stroke-width", 1.5).attr("stroke-dasharray", "2 3").attr("opacity", 0.8);
-      svg.append("circle").attr("cx", x(fp.x)).attr("cy", y(fp.speedup)).attr("r", 7).attr("fill", "none").attr("stroke", C.accent2).attr("stroke-width", 2.5);
+  // the learner's guess: a band at the right edge, so it reads against where the curves end
+  if (opts.guess) {
+    const [lo, hi] = opts.guess, gx = x(MAXP);
+    svg.append("rect").attr("x", gx - 7).attr("width", 14).attr("y", y(Math.min(hi, MAXP))).attr("height", Math.max(2, y(lo) - y(Math.min(hi, MAXP))))
+      .attr("rx", 3).attr("fill", C.accent2).attr("opacity", 0.22).attr("stroke", C.accent2).attr("stroke-width", 1);
+  }
+  if (pred.length) {
+    svg.append("path").datum(pred).attr("fill", "none").attr("stroke", C.warn).attr("stroke-width", 2)
+      .attr("stroke-dasharray", "6 4").attr("opacity", sw.length ? 0.75 : 1).attr("d", lineSp as any);
+  }
+  if (sw.length && res) {
+    const t1 = sw[0]?.time || 1;
+    const hasVariance = sw.some((s) => s.timeMin != null && s.timeMax != null);
+    if (hasVariance) {
+      const area = d3.area<SweepPoint>()
+        .x((d) => x(d.x))
+        .y0((d) => y(d.timeMax != null ? t1 / d.timeMax : d.speedup))
+        .y1((d) => y(d.timeMin != null ? t1 / d.timeMin : d.speedup))
+        .curve(d3.curveMonotoneX);
+      svg.append("path").datum(sw).attr("fill", C.accent).attr("opacity", 0.1).attr("d", area as any);
     }
+    const lineEf = d3.line<{ x: number; efficiency: number }>().x((d) => x(d.x)).y((d) => ye(d.efficiency)).curve(d3.curveMonotoneX);
+    svg.append("path").datum(sw).attr("fill", "none").attr("stroke", C.accent2).attr("stroke-width", 1.5).attr("opacity", 0.7).attr("d", lineEf as any);
+    svg.append("path").datum(sw).attr("fill", "none").attr("stroke", C.accent).attr("stroke-width", 2.5).attr("d", lineSp as any);
+    const cur = res.current;
+    svg.append("line").attr("x1", x(cur.x)).attr("x2", x(cur.x)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "#2a3850").attr("stroke-dasharray", "3 3");
+    svg.append("circle").attr("cx", x(cur.x)).attr("cy", y(cur.speedup)).attr("r", 5).attr("fill", C.accent).attr("stroke", "#04121a").attr("stroke-width", 2);
+    // optional thread-count focus marker (Playground explorer): a highlighted point the user picked
+    if (res.focusX != null) {
+      const fp = sw.find((s) => s.x === res.focusX);
+      if (fp) {
+        svg.append("line").attr("x1", x(fp.x)).attr("x2", x(fp.x)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", C.accent2).attr("stroke-width", 1.5).attr("stroke-dasharray", "2 3").attr("opacity", 0.8);
+        svg.append("circle").attr("cx", x(fp.x)).attr("cy", y(fp.speedup)).attr("r", 7).attr("fill", "none").attr("stroke", C.accent2).attr("stroke-width", 2.5);
+      }
+    }
+  }
+  if (legend) { // above the plot, so it never sits on a curve
+    const lg = svg.append("g").attr("transform", `translate(${m.l},10)`).attr("font-size", 10);
+    let lx = 0;
+    const item = (swatch: "line" | "dash" | "band", color: string, label: string) => {
+      if (swatch === "band") lg.append("rect").attr("x", lx + 5).attr("y", -6).attr("width", 8).attr("height", 12).attr("rx", 2).attr("fill", color).attr("opacity", 0.35).attr("stroke", color);
+      else lg.append("line").attr("x1", lx).attr("x2", lx + 18).attr("y1", 0).attr("y2", 0).attr("stroke", color).attr("stroke-width", 2).attr("stroke-dasharray", swatch === "dash" ? "6 4" : null);
+      lg.append("text").attr("x", lx + 22).attr("y", 3.5).attr("fill", C.muted).text(label);
+      lx += 34 + label.length * 6;
+    };
+    if (sw.length) item("line", C.accent, "measured");
+    if (pred.length) item("dash", C.warn, "model");
+    if (opts.guess) item("band", C.accent2, "your guess at 24");
   }
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(6).tickFormat(d3.format("d")) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5) as any);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${W - m.r},0)`).call(d3.axisRight(ye).ticks(4).tickFormat(d3.format(".0%")) as any);
-  const unit = res.xUnits === "ranks" ? "ranks" : "threads";
+  const unit = res?.xUnits === "ranks" ? "ranks" : "threads";
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("fill", C.dim).attr("font-size", 10).attr("text-anchor", "middle").text(unit);
-  addHover(svgEl, sw.map((d) => ({
-    px: x(d.x), py: y(d.speedup),
-    lines: [`${d.x} ${unit}`, `speedup ${fmt(d.speedup, 2)}×`, `efficiency ${pct(d.efficiency)}`, `ideal ${d.x}×`],
-  })), W, H, m);
+  const modelAt = (px: number) => pred.find((p) => p.x === px)?.speedup;
+  const rows = sw.length
+    ? sw.map((d) => {
+        const mv = modelAt(d.x);
+        return {
+          px: x(d.x), py: y(d.speedup),
+          lines: [`${d.x} ${unit}`, `speedup ${fmt(d.speedup, 2)}×`, ...(mv != null ? [`model ${fmt(mv, 2)}×`] : []), `efficiency ${pct(d.efficiency)}`, `ideal ${d.x}×`],
+        };
+      })
+    : pred.map((d) => ({ px: x(d.x), py: y(d.speedup), lines: [`${d.x} ${unit}`, `model ${fmt(d.speedup, 2)}×`, `ideal ${d.x}×`] }));
+  if (rows.length) addHover(svgEl, rows, W, H, m, sw.length ? C.accent : C.warn);
 }
 
 export function drawRoofline(svgEl: SVGSVGElement, res: ExperimentResult): void {
